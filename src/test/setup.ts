@@ -51,6 +51,7 @@ vi.mock('../firebase', () => ({
     saveLevelProgress: vi.fn(() => Promise.resolve()),
     getUserProgress: vi.fn(() => Promise.resolve(null)),
     ensureUserDocument: vi.fn(() => Promise.resolve()),
+    markTutorialCompleted: vi.fn(() => Promise.resolve()),
     saveSessionAnalytics: vi.fn(() => Promise.resolve('session-id')),
     updateSessionAnalytics: vi.fn(() => Promise.resolve()),
 }));

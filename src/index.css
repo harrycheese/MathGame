@@ -26,9 +26,11 @@ html {
 }
 
 @theme {
-  --color-game-background: #0f172a;
+  --color-game-background: #0a0a0f;
+  --color-game-surface: #12131f;
   --color-game-primary: #3b82f6;
   --color-game-secondary: #8b5cf6;
+  --color-game-cta: #facc15;
   --color-game-accent: #f43f5e;
   --color-game-success: #10b981;
 
@@ -37,8 +39,8 @@ html {
 
 @layer base {
   body {
-    @apply bg-game-background text-white overflow-hidden;
-    font-family: 'Inter', system-ui, sans-serif;
+    @apply bg-[#0a0a0f] text-white overflow-hidden antialiased;
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   }
 }
 

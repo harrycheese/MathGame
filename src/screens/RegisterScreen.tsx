@@ -44,20 +44,22 @@ export const RegisterScreen = () => {
     };
 
     return (
-        <div className="min-h-screen bg-[#0a0a0f] text-white font-sans flex items-center justify-center p-4">
-            {/* Background elements */}
+        <div className="min-h-screen bg-[#0a0a0f] text-white font-sans flex items-center justify-center p-4 relative overflow-hidden">
+            {/* Ambient Background Glows */}
+            <div className="fixed inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-blue-900/20 via-[#0a0a0f] to-[#0a0a0f] pointer-events-none z-0" />
             <div className="fixed inset-0 overflow-hidden pointer-events-none">
-                <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-purple-600/10 rounded-full blur-3xl animate-pulse" />
+                <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl animate-pulse" />
+                <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-yellow-600/10 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '2s' }} />
             </div>
 
             <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className="w-full max-w-md bg-white/5 backdrop-blur-xl border border-white/10 p-8 rounded-3xl shadow-2xl"
+                className="relative z-10 w-full max-w-md bg-[#12131f] border border-white/10 p-8 rounded-3xl shadow-2xl"
             >
                 <div className="text-center mb-8">
-                    <h2 className="text-3xl font-black text-white mb-2">Create Account</h2>
-                    <p className="text-gray-400">Join the leaderboard</p>
+                    <h2 className="text-3xl font-black text-white italic tracking-tight uppercase mb-2">Create Account</h2>
+                    <p className="text-gray-400 text-sm">Start your speed math survival career</p>
                 </div>
 
                 {error && (
@@ -75,7 +77,7 @@ export const RegisterScreen = () => {
                             autoComplete="name"
                             value={name}
                             onChange={(e) => setName(e.target.value)}
-                            className="w-full bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all"
+                            className="w-full bg-black/30 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-yellow-400 transition-all"
                             placeholder="MathWizard"
                         />
                     </div>
@@ -88,7 +90,7 @@ export const RegisterScreen = () => {
                             autoComplete="email"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
-                            className="w-full bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all"
+                            className="w-full bg-black/30 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-yellow-400 transition-all"
                             placeholder="user@example.com"
                         />
                     </div>
@@ -101,7 +103,7 @@ export const RegisterScreen = () => {
                             autoComplete="new-password"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
-                            className="w-full bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all"
+                            className="w-full bg-black/30 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-yellow-400 transition-all"
                             placeholder="••••••••"
                         />
                     </div>
@@ -111,7 +113,7 @@ export const RegisterScreen = () => {
                         whileTap={{ scale: 0.98 }}
                         type="submit"
                         disabled={loading}
-                        className="w-full py-4 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl font-bold shadow-lg transition-all"
+                        className="w-full py-4 bg-yellow-400 hover:bg-yellow-300 disabled:opacity-50 disabled:cursor-not-allowed text-gray-950 rounded-2xl font-black tracking-wider uppercase shadow-[0_0_25px_rgba(250,204,21,0.3)] transition-all"
                     >
                         {loading ? 'Creating...' : 'Sign Up'}
                     </motion.button>
@@ -119,12 +121,12 @@ export const RegisterScreen = () => {
 
                 <div className="mt-6 flex items-center gap-4">
                     <div className="h-px bg-white/10 flex-1" />
-                    <span className="text-gray-500 text-sm">OR</span>
+                    <span className="text-gray-500 text-xs font-bold uppercase tracking-widest">OR</span>
                     <div className="h-px bg-white/10 flex-1" />
                 </div>
 
                 <button
-                    className="w-full mt-6 py-3 bg-white text-gray-900 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-gray-100 transition-colors"
+                    className="w-full mt-6 py-3.5 bg-white/5 border border-white/10 hover:bg-white/10 text-white rounded-2xl font-bold flex items-center justify-center gap-2 transition-colors"
                     onClick={handleGoogleLogin}
                 >
                     <svg className="w-5 h-5" viewBox="0 0 24 24">
@@ -136,13 +138,13 @@ export const RegisterScreen = () => {
                     Continue with Google
                 </button>
 
-                <p className="mt-8 text-center text-gray-500 text-sm">
+                <p className="mt-8 text-center text-gray-400 text-sm">
                     Already have an account?
-                    <Link to="/login" className="text-purple-400 font-bold ml-1 hover:text-purple-300">
+                    <Link to="/login" className="text-yellow-400 font-bold ml-1 hover:text-yellow-300">
                         Sign In
                     </Link>
                     <br />
-                    <Link to="/" className="text-gray-600 text-xs mt-4 hover:text-gray-400 inline-block">
+                    <Link to="/" className="text-gray-500 text-xs mt-4 hover:text-gray-300 inline-block">
                         Back to Home
                     </Link>
                 </p>

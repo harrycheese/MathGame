@@ -1,13 +1,26 @@
-
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+
+export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.harrycheese.sixseven&hl=en-US';
 
 export const IntroScreen = () => {
     const navigate = useNavigate();
     const { currentUser } = useAuth();
     const isSignedIn = Boolean(currentUser && !currentUser.isAnonymous);
     const isStandalone = import.meta.env.VITE_APP_MODE === 'standalone';
+
+    // Hide the Play Store download badge if running inside the installed Android TWA or standalone PWA
+    const isRunningInInstalledApp =
+        typeof window !== 'undefined' &&
+        ((typeof window.matchMedia === 'function' &&
+            (window.matchMedia('(display-mode: standalone)').matches ||
+                window.matchMedia('(display-mode: fullscreen)').matches ||
+                window.matchMedia('(display-mode: minimal-ui)').matches)) ||
+            (typeof document !== 'undefined' &&
+                document.referrer.includes('android-app://')) ||
+            (typeof navigator !== 'undefined' &&
+                Boolean((navigator as { standalone?: boolean }).standalone)));
 
     const handleStart = () => {
         if (isStandalone) {
@@ -19,25 +32,25 @@ export const IntroScreen = () => {
 
     return (
         <div className="min-h-screen bg-[#0a0a0f] text-white font-sans flex flex-col items-center justify-center p-4 overflow-hidden relative selection:bg-blue-500/30">
-            {/* Background elements */}
-            <div className="absolute inset-0 overflow-hidden">
+            {/* Ambient Background Glows */}
+            <div className="fixed inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-blue-900/20 via-[#0a0a0f] to-[#0a0a0f] pointer-events-none z-0" />
+            <div className="absolute inset-0 overflow-hidden pointer-events-none">
                 <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl animate-pulse" />
                 <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-yellow-600/10 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '2s' }} />
             </div>
 
             <div className="z-10 flex flex-col items-center text-center max-w-md w-full">
-
                 {/* Hero Title */}
                 <motion.div
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.8, ease: "easeOut" }}
+                    transition={{ duration: 0.8, ease: 'easeOut' }}
                     className="mb-12"
                 >
                     <h1 className="text-8xl font-black text-transparent bg-clip-text bg-gradient-to-br from-blue-400 via-yellow-400 to-orange-500 tracking-tighter drop-shadow-[0_0_30px_rgba(250,204,21,0.5)] mb-2 italic">
                         SIX-7
                     </h1>
-                    <p className="text-gray-400 text-lg font-medium tracking-widest uppercase mt-4">
+                    <p className="text-gray-400 text-lg font-bold tracking-widest uppercase mt-4">
                         Speed Math Survival
                     </p>
                 </motion.div>
@@ -54,18 +67,17 @@ export const IntroScreen = () => {
                             Playing as <span className="text-white font-bold">{currentUser?.displayName || currentUser?.email}</span>
                         </motion.p>
 
-                        {/* Primary Action: Start Game */}
+                        {/* Primary Action: Start Game (Unified Gold Arcade CTA) */}
                         <motion.button
                             initial={{ opacity: 0, scale: 0.9 }}
                             animate={{ opacity: 1, scale: 1 }}
-                            transition={{ delay: 0.3, type: "spring" }}
-                            whileHover={{ scale: 1.05 }}
-                            whileTap={{ scale: 0.95 }}
+                            transition={{ delay: 0.3, type: 'spring' }}
+                            whileHover={{ scale: 1.03 }}
+                            whileTap={{ scale: 0.96 }}
                             onClick={handleStart}
-                            className="w-full py-5 bg-white text-gray-900 rounded-2xl font-black text-2xl tracking-wider shadow-[0_0_40px_rgba(255,255,255,0.3)] hover:shadow-[0_0_60px_rgba(255,255,255,0.5)] transition-all mb-4 relative overflow-hidden group"
+                            className="w-full py-5 bg-yellow-400 hover:bg-yellow-300 text-gray-950 rounded-2xl font-black text-2xl tracking-wider uppercase shadow-[0_0_35px_rgba(250,204,21,0.35)] transition-all mb-4"
                         >
-                            <span className="relative z-10">START</span>
-                            <div className="absolute inset-0 bg-gradient-to-r from-yellow-200 to-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                            START
                         </motion.button>
 
                         {/* Secondary Action: Profile & Stats */}
@@ -74,25 +86,24 @@ export const IntroScreen = () => {
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: 0.45 }}
                             onClick={() => navigate('/profile')}
-                            className="w-full py-3.5 bg-white/5 border border-white/10 rounded-xl font-bold text-gray-300 hover:bg-white/10 hover:border-white/20 transition-all tracking-wider uppercase text-sm"
+                            className="w-full py-3.5 bg-white/5 border border-white/10 rounded-2xl font-bold text-gray-300 hover:bg-white/10 hover:border-white/20 transition-all tracking-wider uppercase text-sm"
                         >
                             Profile &amp; Stats
                         </motion.button>
                     </>
                 ) : (
                     <>
-                        {/* Primary Action: Sign Up */}
+                        {/* Primary Action: Sign Up (Unified Gold Arcade CTA) */}
                         <motion.button
                             initial={{ opacity: 0, scale: 0.9 }}
                             animate={{ opacity: 1, scale: 1 }}
-                            transition={{ delay: 0.3, type: "spring" }}
-                            whileHover={{ scale: 1.05 }}
-                            whileTap={{ scale: 0.95 }}
+                            transition={{ delay: 0.3, type: 'spring' }}
+                            whileHover={{ scale: 1.03 }}
+                            whileTap={{ scale: 0.96 }}
                             onClick={() => navigate('/register')}
-                            className="w-full py-5 bg-white text-gray-900 rounded-2xl font-black text-2xl tracking-wider shadow-[0_0_40px_rgba(255,255,255,0.3)] hover:shadow-[0_0_60px_rgba(255,255,255,0.5)] transition-all mb-4 relative overflow-hidden group"
+                            className="w-full py-5 bg-yellow-400 hover:bg-yellow-300 text-gray-950 rounded-2xl font-black text-2xl tracking-wider uppercase shadow-[0_0_35px_rgba(250,204,21,0.35)] transition-all mb-4"
                         >
-                            <span className="relative z-10">SIGN UP</span>
-                            <div className="absolute inset-0 bg-gradient-to-r from-yellow-200 to-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                            SIGN UP
                         </motion.button>
 
                         {/* Secondary Action: Sign In */}
@@ -101,11 +112,32 @@ export const IntroScreen = () => {
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: 0.45 }}
                             onClick={() => navigate('/login')}
-                            className="w-full py-3.5 bg-white/5 border border-white/10 rounded-xl font-bold text-gray-300 hover:bg-white/10 hover:border-white/20 transition-all tracking-wider uppercase text-sm"
+                            className="w-full py-3.5 bg-white/5 border border-white/10 rounded-2xl font-bold text-gray-300 hover:bg-white/10 hover:border-white/20 transition-all tracking-wider uppercase text-sm"
                         >
                             Sign In
                         </motion.button>
                     </>
+                )}
+
+                {/* Google Play Store Badge for Web Visitors (hidden when inside installed TWA/PWA) */}
+                {!isRunningInInstalledApp && (
+                    <motion.a
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.65 }}
+                        href={PLAY_STORE_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-testid="play-store-banner"
+                        className="mt-6 w-full py-3 px-4 bg-[#12131f] border border-white/10 hover:border-white/20 rounded-2xl flex items-center justify-center gap-2.5 transition-all group"
+                    >
+                        <svg className="w-4 h-4 text-gray-400 group-hover:text-white transition-colors" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M3 20.5v-17c0-.83.94-1.3 1.6-.8l14 8.5c.6.37.6 1.23 0 1.6l-14 8.5c-.66.5-1.6.03-1.6-.8z" />
+                        </svg>
+                        <span className="text-xs font-bold text-gray-300 group-hover:text-white tracking-wider uppercase transition-colors">
+                            Get it on Google Play
+                        </span>
+                    </motion.a>
                 )}
 
                 {/* Footer Version & Privacy Link */}
@@ -113,9 +145,9 @@ export const IntroScreen = () => {
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     transition={{ delay: 0.8 }}
-                    className="mt-16 flex flex-col items-center gap-2 text-gray-600 text-xs font-mono"
+                    className="mt-12 flex flex-col items-center gap-2 text-gray-500 text-xs"
                 >
-                    <p>v1.0.0 • TWA PWA</p>
+                    <p className="font-bold tracking-wider uppercase text-[10px] text-gray-600">v1.0.0 • SIX-7</p>
                     <a
                         href="/privacy.html"
                         className="text-gray-500 hover:text-gray-300 underline underline-offset-4 transition-colors"

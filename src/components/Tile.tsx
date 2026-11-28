@@ -8,9 +8,11 @@ interface TileProps {
     onClick: (row: number, col: number) => void;
     isHinted?: boolean; // Power-up: golden glow hint
     hintOperator?: string; // Power-up: displayed operator bubble
+    isWalkthroughTarget?: boolean; // First-run walkthrough: spotlights the specific tile to tap
+    isWalkthroughDimmed?: boolean; // First-run walkthrough: dims non-target tiles during guided tap
 }
 
-export const Tile = ({ tile, onClick, isHinted, hintOperator }: TileProps) => {
+export const Tile = ({ tile, onClick, isHinted, hintOperator, isWalkthroughTarget, isWalkthroughDimmed }: TileProps) => {
     const { value, status, row, col } = tile;
 
     // Hidden tile (removed by 50/50) - render invisible placeholder
@@ -35,12 +37,15 @@ export const Tile = ({ tile, onClick, isHinted, hintOperator }: TileProps) => {
 
     // Styles for different states
     const stateClasses = clsx({
-        'bg-slate-800/90 border border-white/20 text-white shadow-lg hover:bg-slate-700/90': status === 'idle' && !isHinted,
+        'bg-slate-800/90 border border-white/20 text-white shadow-lg hover:bg-slate-700/90': status === 'idle' && !isHinted && !isWalkthroughTarget,
         'bg-game-primary/90 border-game-primary text-white shadow-[0_0_15px_rgba(59,130,246,0.5)] scale-105': isSelected,
         'bg-game-success/90 border-game-success text-white shadow-[0_0_20px_rgba(16,185,129,0.6)]': isMatched,
         'bg-game-accent/90 border-game-accent text-white shadow-[0_0_15px_rgba(244,63,94,0.5)]': isWrong,
         // Hinted state - Golden glow
         'bg-amber-900/90 border-2 border-amber-400 text-white shadow-[0_0_25px_rgba(251,191,36,0.6)]': isHinted && status === 'idle',
+        // Guided Walkthrough Target state - Pulsing gold ring
+        'bg-amber-500/30 border-2 border-yellow-400 text-white shadow-[0_0_25px_rgba(250,204,21,0.75)] ring-2 ring-yellow-400/60': isWalkthroughTarget && status === 'idle',
+        'opacity-30 pointer-events-none': isWalkthroughDimmed && !isWalkthroughTarget && status === 'idle',
     });
 
     return (
@@ -51,7 +56,7 @@ export const Tile = ({ tile, onClick, isHinted, hintOperator }: TileProps) => {
                 aspectRatio: '1',
                 gridColumn: col + 1,
                 gridRow: row + 1,
-                zIndex: isSelected || isWrong || isHinted ? 10 : 1,
+                zIndex: isSelected || isWrong || isHinted || isWalkthroughTarget ? 30 : 1,
                 willChange: 'transform',
             }}
         >
@@ -97,6 +102,16 @@ export const Tile = ({ tile, onClick, isHinted, hintOperator }: TileProps) => {
                     >
                         <span className="text-white font-black text-lg leading-none pt-0.5">{hintOperator}</span>
                     </motion.div>
+                )}
+
+                {/* Guided Walkthrough TAP Badge */}
+                {isWalkthroughTarget && status === 'idle' && (
+                    <div
+                        data-testid="walkthrough-tap-badge"
+                        className="absolute -top-2.5 -right-2.5 px-1.5 py-0.5 rounded-full bg-yellow-400 text-gray-950 font-black text-[9px] tracking-wider uppercase shadow-lg z-30 animate-bounce"
+                    >
+                        TAP
+                    </div>
                 )}
             </motion.div>
         </motion.div>

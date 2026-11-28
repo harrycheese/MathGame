@@ -23,15 +23,16 @@ export const GameHUD = ({ target, score, level, operatorCounts, lastOperator, me
         <div className="flex flex-col items-center w-full max-w-md mx-auto z-20 mb-2">
 
             {/* HEADER ROW: Utilities */}
-            <div className="w-full flex items-center justify-between px-4 mb-4">
+            <div className="w-full flex items-center justify-between gap-2 mb-4">
 
                 {/* Left Group: Exit & Operators */}
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-3 min-w-0">
                     <button
                         onClick={onExit || (() => window.location.href = '/')}
-                        className="w-12 h-12 bg-white/5 border border-white/10 rounded-xl flex items-center justify-center text-gray-400 hover:bg-white/10 hover:text-white transition-colors"
+                        aria-label="Pause or exit game"
+                        className="w-11 h-11 shrink-0 bg-white/5 border border-white/10 rounded-xl flex items-center justify-center text-gray-400 hover:bg-white/10 hover:text-white transition-colors"
                     >
-                        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                         </svg>
                     </button>
@@ -43,8 +44,8 @@ export const GameHUD = ({ target, score, level, operatorCounts, lastOperator, me
                     />
                 </div>
 
-                {/* Right Group: Status Pill - removed backdrop-blur for Safari */}
-                <div className="flex items-center gap-4 px-5 py-2 bg-gray-900/95 rounded-full border border-white/10 shadow-xl">
+                {/* Right Group: Status Pill */}
+                <div className="shrink-0 flex items-center gap-3 px-5 py-2 bg-[#12131f] rounded-full border border-white/10 shadow-xl">
                     {level !== undefined && (
                         <>
                             <div className="flex flex-col items-center">

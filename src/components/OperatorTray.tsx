@@ -14,7 +14,7 @@ export const OperatorTray = ({ operatorCounts, lastOperator, allowedOps, require
     const displayOps = allowedOps.length > 0 ? allowedOps : ['+'];
 
     return (
-        <div className="flex items-center gap-4 bg-gray-900/50 backdrop-blur-sm px-4 py-2 rounded-xl border border-white/5 shadow-inner">
+        <div className="flex items-center gap-2.5 bg-gray-900/50 backdrop-blur-sm px-3.5 py-2 rounded-xl border border-white/5 shadow-inner">
             {displayOps.map((op) => {
                 const count = operatorCounts[op] || 0;
                 const isJustActive = lastOperator === op;

@@ -59,5 +59,6 @@ export interface UserProgress {
     totalStars: number;
     levelStats: Record<string, LevelResult>; // Key is level number (as string for Firestore)
     unlockedOperators: string[];
+    tutorialCompleted?: boolean; // Tracked in Firebase Firestore so first-run walkthrough only runs once per account
     analytics?: UserAnalytics; // Optional for backward compatibility with existing users
 }

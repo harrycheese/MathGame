@@ -1,4 +1,4 @@
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { Tile } from './Tile';
 import type { TileData } from '../types/game';
 
@@ -6,9 +6,11 @@ interface GameBoardProps {
     grid: TileData[][];
     onTileClick: (row: number, col: number) => void;
     hintState?: { tileId: string; operator: string } | null;
+    walkthroughTargetIds?: string[];
+    walkthroughDimOthers?: boolean;
 }
 
-export const GameBoard = ({ grid, onTileClick, hintState }: GameBoardProps) => {
+export const GameBoard = ({ grid, onTileClick, hintState, walkthroughTargetIds, walkthroughDimOthers }: GameBoardProps) => {
     // Calculate grid rows dynamically (for 50/50 when grid shrinks)
     const gridRows = grid.length;
     const isHalved = gridRows < 6;
@@ -35,27 +37,20 @@ export const GameBoard = ({ grid, onTileClick, hintState }: GameBoardProps) => {
                     height: isHalved ? `${(gridRows / 6) * 100}%` : '100%',
                 }}
             >
-                <AnimatePresence mode="popLayout">
-                    {grid.map((row) => (
-                        row.map((tile) => (
-                            <motion.div
-                                key={tile.id}
-                                layout
-                                initial={{ opacity: 0, scale: 0.5, y: -100 }}
-                                animate={{ opacity: 1, scale: 1, y: 0 }}
-                                exit={{ opacity: 0, scale: 0, y: 50 }}
-                                transition={{ type: 'spring', stiffness: 300, damping: 25 }}
-                            >
-                                <Tile
-                                    tile={tile}
-                                    onClick={onTileClick}
-                                    isHinted={hintState?.tileId === tile.id}
-                                    hintOperator={hintState?.tileId === tile.id ? hintState.operator : undefined}
-                                />
-                            </motion.div>
-                        ))
-                    ))}
-                </AnimatePresence>
+                {grid.map((row) => (
+                    row.map((tile) => (
+                        <div key={tile.id}>
+                            <Tile
+                                tile={tile}
+                                onClick={onTileClick}
+                                isHinted={hintState?.tileId === tile.id}
+                                hintOperator={hintState?.tileId === tile.id ? hintState.operator : undefined}
+                                isWalkthroughTarget={Boolean(walkthroughTargetIds?.includes(tile.id))}
+                                isWalkthroughDimmed={Boolean(walkthroughDimOthers)}
+                            />
+                        </div>
+                    ))
+                ))}
             </div>
         </motion.div>
     );

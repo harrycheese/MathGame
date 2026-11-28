@@ -6,15 +6,21 @@ import { GameControls } from '../components/GameControls';
 import { TargetCircle } from '../components/TargetCircle';
 import { TimerCircle } from '../components/TimerCircle';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useUserProgress } from '../hooks/useUserProgress';
 import { saveSessionAnalytics, updateSessionAnalytics, auth } from '../firebase';
-import type { OperatorStats } from '../types/game';
+import type { OperatorStats, TileData } from '../types/game';
+import { TutorialOverlay, TUTORIAL_STORAGE_KEY, WALKTHROUGH_PHASES, type WalkthroughPhase } from '../components/TutorialOverlay';
+import { HowToPlayModal } from '../components/HowToPlayModal';
+import { PLAY_STORE_URL } from './IntroScreen';
+
+export const BEST_SCORE_STORAGE_KEY = 'six7_best_survival_score_v1';
+export const RATE_DISMISSED_STORAGE_KEY = 'six7_rate_prompt_dismissed_v1';
 
 export const GameScreen = () => {
     const location = useLocation();
     const navigate = useNavigate();
-    const { saveLevel } = useUserProgress();
+    const { progress, loading: progressLoading, saveLevel, completeTutorial } = useUserProgress();
     const savedSessionRef = useRef(false); // Prevent double-save on re-renders (Final Save)
 
     // Autosave Refs (Zen Mode)
@@ -40,7 +46,7 @@ export const GameScreen = () => {
         handleTileClick, shuffleBoard, memeState, config, feedbackMessage, stars,
         timeRemaining, isGameOver, timeBonus, INITIAL_TIME, countdown,
         // Pause tools
-        isGamePaused, pauseGame, resumeGame,
+        isGamePaused, pauseGame, resumeGame, armComboWindow,
         // Power-up tools
         useHint, useFiftyFifty, resetTargetNumber,
         hintState, isShuffling, isResettingTarget, isGridHalved,
@@ -49,11 +55,161 @@ export const GameScreen = () => {
         startTime
     } = useGameEngine(mode, initialLevel);
 
-    const [showHelp, setShowHelp] = useState(false);
     const [resumeCountdown, setResumeCountdown] = useState<number | null>(null);
+    const [showHelp, setShowHelp] = useState<boolean>(false);
+    const [showHowToPlayModal, setShowHowToPlayModal] = useState<boolean>(false);
+    const [showTutorial, setShowTutorial] = useState<boolean>(() => {
+        if (location.state?.showFirstRunTutorial) return true;
+        const localFlag = localStorage.getItem(TUTORIAL_STORAGE_KEY);
+        if (localFlag === 'false') return true;
+        if (localFlag === 'true') return false;
+        return Boolean(progress && progress.tutorialCompleted !== true);
+    });
+    const [shareFeedback, setShareFeedback] = useState<string | null>(null);
+    const [isNewPersonalBest, setIsNewPersonalBest] = useState<boolean>(false);
+    const [showRatePrompt, setShowRatePrompt] = useState<boolean>(false);
+    const [walkthroughPhase, setWalkthroughPhase] = useState<WalkthroughPhase>('target-intro');
+    const [walkthroughLastOp, setWalkthroughLastOp] = useState<string | null>(null);
+    const prevSolvedTotalRef = useRef<number>(0);
+
+    // Find a valid pair on the real board to spotlight during 'tap-first-pair' and 'tap-combo-pair'
+    const guidedPair = useMemo(() => {
+        if (!showTutorial) return null;
+        const activeTiles = grid.flat().filter((t: TileData) => t.value > 0 && t.status !== 'matched' && t.status !== 'wrong');
+        const ops = config.ops;
+        for (let i = 0; i < activeTiles.length; i++) {
+            for (let j = i + 1; j < activeTiles.length; j++) {
+                const a = activeTiles[i];
+                const b = activeTiles[j];
+                if (ops.includes('+') && a.value + b.value === target) {
+                    return { tileA: a, tileB: b, valA: a.value, valB: b.value, op: '+' };
+                }
+                if (ops.includes('-') && Math.abs(a.value - b.value) === target) {
+                    return { tileA: a, tileB: b, valA: Math.max(a.value, b.value), valB: Math.min(a.value, b.value), op: '−' };
+                }
+                if (ops.includes('×') && a.value * b.value === target) {
+                    return { tileA: a, tileB: b, valA: a.value, valB: b.value, op: '×' };
+                }
+                if (ops.includes('÷') && ((b.value !== 0 && a.value / b.value === target) || (a.value !== 0 && b.value / a.value === target))) {
+                    return { tileA: a, tileB: b, valA: Math.max(a.value, b.value), valB: Math.min(a.value, b.value), op: '÷' };
+                }
+            }
+        }
+        return null;
+    }, [showTutorial, grid, target, config.ops]);
+
+    const selectedOnBoardCount = useMemo(
+        () => grid.flat().filter((t: TileData) => t.status === 'selected').length,
+        [grid]
+    );
+
+    const totalEquationsSolvedInSession =
+        (operatorCounts['+'] || 0) +
+        (operatorCounts['-'] || 0) +
+        (operatorCounts['×'] || 0) +
+        (operatorCounts['÷'] || 0);
+
+    // Auto-advance walkthrough when player solves the highlighted pair on the real board
+    useEffect(() => {
+        if (!showTutorial) {
+            prevSolvedTotalRef.current = totalEquationsSolvedInSession;
+            return;
+        }
+        if (totalEquationsSolvedInSession > prevSolvedTotalRef.current) {
+            prevSolvedTotalRef.current = totalEquationsSolvedInSession;
+            if (lastOperator) {
+                setWalkthroughLastOp(lastOperator);
+            }
+            if (walkthroughPhase === 'tap-first-pair') {
+                setWalkthroughPhase('operator-and-time');
+            } else if (walkthroughPhase === 'tap-combo-pair') {
+                setWalkthroughPhase('try-powerup');
+            }
+        }
+    }, [totalEquationsSolvedInSession, showTutorial, walkthroughPhase, lastOperator]);
+
+    // Auto-advance from 'try-powerup' to 'ready' as soon as the player taps Hint (or any power-up)
+    useEffect(() => {
+        if (!showTutorial) return;
+        if (walkthroughPhase === 'try-powerup' && (hintState || isGridHalved || isShuffling || isResettingTarget)) {
+            setWalkthroughPhase('ready');
+        }
+    }, [showTutorial, walkthroughPhase, hintState, isGridHalved, isShuffling, isResettingTarget]);
+
+    // Auto-trigger first-run interactive gameplay walkthrough when localStorage is 'false' or Firebase reports tutorialCompleted !== true
+    useEffect(() => {
+        const localFlag = localStorage.getItem(TUTORIAL_STORAGE_KEY);
+        if (localFlag === 'false') {
+            setWalkthroughPhase('target-intro');
+            setShowTutorial(true);
+            return;
+        }
+        if (localFlag === 'true') return;
+
+        if (!progressLoading && progress && progress.tutorialCompleted !== true) {
+            setWalkthroughPhase('target-intro');
+            setShowTutorial(true);
+        }
+    }, [progress, progressLoading]);
+
+    // Pause game timer/countdown while first-run tutorial is active
+    useEffect(() => {
+        if (showTutorial) {
+            pauseGame();
+        }
+    }, [showTutorial, pauseGame]);
+
+    const handleNextWalkthroughPhase = () => {
+        const idx = WALKTHROUGH_PHASES.indexOf(walkthroughPhase);
+        if (idx >= 0 && idx < WALKTHROUGH_PHASES.length - 1) {
+            const nextPhase = WALKTHROUGH_PHASES[idx + 1];
+            if (nextPhase === 'tap-combo-pair' && typeof armComboWindow === 'function') {
+                armComboWindow();
+            }
+            setWalkthroughPhase(nextPhase);
+        } else {
+            handleTutorialComplete();
+        }
+    };
+
+    // Keep the 3.5s combo window fresh during the guided combo step so tapping the second tile always triggers the +5s Speed Combo animation!
+    const handleGuidedTileClick = (row: number, col: number) => {
+        if (showTutorial) {
+            if (!isWalkthroughTileStep) return;
+            const clickedTile = grid[row]?.[col];
+            if (
+                guidedPair &&
+                clickedTile &&
+                clickedTile.id !== guidedPair.tileA.id &&
+                clickedTile.id !== guidedPair.tileB.id
+            ) {
+                return; // Keep player focused on the 2 spotlighted tiles during walkthrough
+            }
+            if (walkthroughPhase === 'tap-combo-pair' && typeof armComboWindow === 'function') {
+                armComboWindow();
+            }
+        }
+        handleTileClick(row, col);
+    };
+
+    const handleTutorialComplete = () => {
+        localStorage.setItem(TUTORIAL_STORAGE_KEY, 'true');
+        setShowTutorial(false);
+        setWalkthroughPhase('target-intro');
+        if (typeof completeTutorial === 'function') {
+            completeTutorial().catch(() => {});
+        }
+        resumeGame();
+    };
+
+    // During walkthrough, selectively enable ONLY the real board or power-up dock for the active step!
+    const isWalkthroughTileStep = showTutorial && (walkthroughPhase === 'tap-first-pair' || walkthroughPhase === 'tap-combo-pair');
+    const isWalkthroughPowerupStep = showTutorial && walkthroughPhase === 'try-powerup';
 
     // Disable all board and power-up interactions during countdown, pause, unpause countdown, or completion
-    const isInteractionsDisabled = (countdown !== null && countdown >= 0) || isGamePaused || resumeCountdown !== null || isGameOver || isLevelComplete;
+    const isInteractionsDisabled = (countdown !== null && countdown >= 0 && !showTutorial) || (isGamePaused && !showTutorial) || resumeCountdown !== null || isGameOver || isLevelComplete;
+    const isBoardDisabled = showTutorial ? !isWalkthroughTileStep : isInteractionsDisabled;
+    const isControlsDisabled = showTutorial ? !isWalkthroughPowerupStep : isInteractionsDisabled;
 
     // Intercept Android Back Button (Hardware / Gesture)
     useEffect(() => {
@@ -225,14 +381,77 @@ export const GameScreen = () => {
         }
     }, [isLevelComplete, mode, level, score, stars, saveLevel, sessionAnalytics, startTime]);
 
-    // Auto-save on Game Over (SURVIVAL)
+    // Auto-save on Game Over (SURVIVAL) + Check Personal Best for Rate Prompt
     useEffect(() => {
         if (isGameOver && mode === 'survival' && !savedSessionRef.current) {
             savedSessionRef.current = true;
+            // 1. Check Personal Best in localStorage
+            const prevBest = Number(localStorage.getItem(BEST_SCORE_STORAGE_KEY) || '0');
+            if (score > 0 && score > prevBest) {
+                localStorage.setItem(BEST_SCORE_STORAGE_KEY, String(score));
+                setIsNewPersonalBest(true);
+                const rateDismissed = localStorage.getItem(RATE_DISMISSED_STORAGE_KEY) === 'true';
+                if (!rateDismissed) {
+                    setShowRatePrompt(true);
+                }
+            }
             // 2. Save Final Analytics (Loss)
             saveProgress('loss', (Date.now() - startTime) / 1000);
         }
     }, [isGameOver, mode, score, sessionAnalytics, startTime]);
+
+    const handleShareScore = async () => {
+        const maxStreak = sessionAnalytics.maxComboStreak || 0;
+        const streakPart = maxStreak > 1 ? ` with a ${maxStreak}x Speed Combo` : '';
+        const shareTitle = isNewPersonalBest
+            ? `🔥 New High Score! Can you beat my ${score} on Six-7 Math?`
+            : score > 0
+                ? `Beat my score of ${score} on Six-7 Math! ⚡`
+                : `Can you beat my score on Six-7 Math? ⚡`;
+
+        const shareBody = score > 0
+            ? `I just scored ${score}${streakPart} in Six-7: Speed Math Puzzle! 🧠⚡\n\nThink your mental math is faster? Download the app and beat my high score:\n${PLAY_STORE_URL}`
+            : `I'm playing Six-7: Speed Math Puzzle! 🧠⚡\n\nCan you beat the 60-second mental math clock? Download the app and challenge me:\n${PLAY_STORE_URL}`;
+
+        if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+            try {
+                // Do NOT pass `url` separately when sharing: on Android Chrome, passing `url` alongside
+                // `text` causes apps like Gmail to discard the `title` (subject) and `text` (body)
+                // and insert only the raw URL into the email body.
+                await navigator.share({
+                    title: shareTitle,
+                    text: shareBody,
+                });
+                setShareFeedback('Shared!');
+                return;
+            } catch {
+                // Fall back to clipboard if user cancels or share fails
+            }
+        }
+
+        if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+            try {
+                await navigator.clipboard.writeText(`${shareTitle}\n\n${shareBody}`);
+                setShareFeedback('Challenge copied to clipboard!');
+                setTimeout(() => setShareFeedback(null), 3000);
+                return;
+            } catch {
+                // Fallback message
+            }
+        }
+        setShareFeedback('Challenge ready to share!');
+    };
+
+    const handleRateNow = () => {
+        localStorage.setItem(RATE_DISMISSED_STORAGE_KEY, 'true');
+        setShowRatePrompt(false);
+        window.open(PLAY_STORE_URL, '_blank', 'noopener,noreferrer');
+    };
+
+    const handleDismissRate = () => {
+        localStorage.setItem(RATE_DISMISSED_STORAGE_KEY, 'true');
+        setShowRatePrompt(false);
+    };
 
     const handleExit = () => {
         // Trigger pause modal instead of instantly dropping game
@@ -252,44 +471,51 @@ export const GameScreen = () => {
     };
 
     return (
-        <div className="min-h-screen bg-gray-950 flex flex-col items-center px-4 pt-2 relative overflow-hidden select-none touch-none">
+        <div className="min-h-screen bg-[#0a0a0f] flex flex-col items-center px-4 pt-2 relative overflow-hidden select-none touch-none">
             {/* Background elements */}
             <div className="fixed inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-blue-900/20 via-[#0a0a0f] to-[#0a0a0f] z-0" />
 
             <div className="z-10 w-full max-w-md flex flex-col items-center h-full">
                 {/* 1. Dashboard (HUD) - Header row with operators, score, level */}
-                <GameHUD
-                    target={target}
-                    score={score}
-                    level={mode === 'campaign' ? level : undefined}
-                    operatorCounts={operatorCounts}
-                    lastOperator={lastOperator}
-                    memeState={memeState}
-                    squareState={squareState}
-                    primeState={primeState}
-                    allowedOps={config.ops}
-                    requiredOps={mode === 'campaign' ? config.requiredOps : undefined}
-                    showTarget={mode !== 'survival'} // Hide target in HUD for survival (shown separately)
-                    isResettingTarget={isResettingTarget}
-                    onExit={handleExit}
-                />
+                <div className={`w-full transition-all duration-300 ${showTutorial && walkthroughPhase === 'operator-and-time' ? 'relative z-30 ring-2 ring-yellow-400 rounded-2xl p-1 bg-[#12131f]/90 shadow-[0_0_30px_rgba(250,204,21,0.35)]' : showTutorial ? 'opacity-40' : ''}`}>
+                    <GameHUD
+                        target={target}
+                        score={score}
+                        level={mode === 'campaign' ? level : undefined}
+                        operatorCounts={operatorCounts}
+                        lastOperator={walkthroughLastOp || lastOperator}
+                        memeState={memeState}
+                        squareState={squareState}
+                        primeState={primeState}
+                        allowedOps={config.ops}
+                        requiredOps={mode === 'campaign' ? config.requiredOps : undefined}
+                        showTarget={mode !== 'survival'} // Hide target in HUD for survival (shown separately)
+                        isResettingTarget={isResettingTarget}
+                        onExit={handleExit}
+                    />
+                </div>
 
                 {/* SURVIVAL MODE: Target + Timer Side by Side */}
                 {mode === 'survival' && (
                     <div className="flex items-center justify-center gap-6 py-2 mb-2">
-                        <TargetCircle target={target} memeState={memeState} squareState={squareState} primeState={primeState} isResettingTarget={isResettingTarget} />
-                        <TimerCircle
-                            timeRemaining={timeRemaining}
-                            maxTime={INITIAL_TIME}
-                            timeBonus={timeBonus}
-                            countdown={countdown}
-                        />
+                        <div className={`transition-all duration-300 rounded-full ${showTutorial && (walkthroughPhase === 'target-intro' || isWalkthroughTileStep) ? 'relative z-30 ring-4 ring-yellow-400 shadow-[0_0_35px_rgba(250,204,21,0.5)]' : showTutorial ? 'opacity-40' : ''}`}>
+                            <TargetCircle target={target} memeState={memeState} squareState={squareState} primeState={primeState} isResettingTarget={isResettingTarget} />
+                        </div>
+                        <div className={`transition-all duration-300 rounded-full ${showTutorial && (walkthroughPhase === 'operator-and-time' || walkthroughPhase === 'tap-combo-pair' || walkthroughPhase === 'try-powerup') ? 'relative z-30 ring-4 ring-emerald-400 shadow-[0_0_35px_rgba(16,185,129,0.5)]' : showTutorial ? 'opacity-40' : ''}`}>
+                            <TimerCircle
+                                timeRemaining={timeRemaining}
+                                maxTime={INITIAL_TIME}
+                                timeBonus={timeBonus}
+                                countdown={countdown}
+                                hideCountdown={showTutorial}
+                            />
+                        </div>
                     </div>
                 )}
 
                 {/* INSTRUCTION / FEEDBACK */}
                 <div className="h-8 flex items-center justify-center mb-2 gap-2">
-                    <AnimatePresence mode='wait'>
+                    <AnimatePresence>
                         {feedbackMessage ? (
                             <motion.div
                                 key="feedback"
@@ -330,7 +556,7 @@ export const GameScreen = () => {
                                         return `Find two tiles that add up to ${target}`;
                                     }
 
-                                    return `Find two tiles that equal ${target} using +, −, ×, or ÷`;
+                                    return `Match ${target} using +, −, ×, or ÷ with any two tiles!`;
                                 })()}
                             </motion.div>
                         ) : (
@@ -343,13 +569,20 @@ export const GameScreen = () => {
                                 <span className="text-xs text-gray-400 font-bold uppercase tracking-widest">
                                     {config.description}
                                 </span>
-                                {/* Coaching Tooltip Trigger */}
+                                {/* In-game Coaching Help Trigger (?) */}
                                 <button
+                                    type="button"
+                                    data-testid="hud-coaching-help-button"
+                                    title="Help"
+                                    aria-label="Help"
                                     disabled={isInteractionsDisabled}
-                                    onClick={() => { setShowHelp(true); setTimeout(() => setShowHelp(false), 3000); }}
-                                    className="w-4 h-4 rounded-full bg-white/10 text-[10px] text-gray-400 flex items-center justify-center hover:bg-white/20 hover:text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                                    onClick={() => {
+                                        setShowHelp(true);
+                                        setTimeout(() => setShowHelp(false), 3000);
+                                    }}
+                                    className="w-5 h-5 rounded-full bg-yellow-400/15 border border-yellow-400/30 text-[11px] font-black text-yellow-400 flex items-center justify-center hover:bg-yellow-400/25 hover:border-yellow-400/50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                                 >
-                                    i
+                                    ?
                                 </button>
                             </motion.div>
                         )}
@@ -384,16 +617,22 @@ export const GameScreen = () => {
                 )}
 
                 {/* 2. Work (Grid) */}
-                <div className={`flex-1 flex items-center justify-center w-full max-w-md ${isInteractionsDisabled ? 'pointer-events-none opacity-70' : ''}`}>
+                <div className={`flex-1 flex items-center justify-center w-full max-w-md transition-all duration-300 ${isWalkthroughTileStep || (showTutorial && walkthroughPhase === 'ready') ? 'relative z-30' : isBoardDisabled ? 'pointer-events-none opacity-40' : ''}`}>
                     <GameBoard
                         grid={grid}
-                        onTileClick={handleTileClick}
+                        onTileClick={handleGuidedTileClick}
                         hintState={hintState}
+                        walkthroughTargetIds={
+                            isWalkthroughTileStep && guidedPair
+                                ? [guidedPair.tileA.id, guidedPair.tileB.id]
+                                : undefined
+                        }
+                        walkthroughDimOthers={isWalkthroughTileStep}
                     />
                 </div>
 
                 {/* 3. Utilities (Controls) */}
-                <div className={`w-full max-w-md pb-8 ${isInteractionsDisabled ? 'pointer-events-none opacity-50' : ''}`}>
+                <div className={`w-full max-w-md pb-8 transition-all duration-300 ${isWalkthroughPowerupStep ? 'relative z-30 ring-2 ring-yellow-400 rounded-2xl shadow-[0_0_35px_rgba(250,204,21,0.4)]' : isControlsDisabled ? 'pointer-events-none opacity-40' : ''}`}>
                     <GameControls
                         onShuffle={shuffleBoard}
                         onHint={useHint}
@@ -403,7 +642,7 @@ export const GameScreen = () => {
                         isShuffling={isShuffling}
                         isResettingTarget={isResettingTarget}
                         isSurvivalMode={mode === 'survival'}
-                        disabled={isInteractionsDisabled}
+                        disabled={isControlsDisabled}
                     />
                 </div>
             </div>
@@ -494,7 +733,7 @@ export const GameScreen = () => {
 
             {/* Pause Modal */}
             <AnimatePresence>
-                {isGamePaused && !isGameOver && !isLevelComplete && (
+                {isGamePaused && !showTutorial && !isGameOver && !isLevelComplete && (
                     <motion.div
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
@@ -551,17 +790,43 @@ export const GameScreen = () => {
                                 )}
 
                                 <button
+                                    onClick={() => setShowHowToPlayModal(true)}
+                                    disabled={resumeCountdown !== null}
+                                    className="w-full py-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-2xl font-bold text-sm text-gray-300 transition-colors"
+                                >
+                                    How to Play
+                                </button>
+                                
+                                <button
                                     onClick={handleConfirmAbandon}
                                     disabled={resumeCountdown !== null}
                                     className="w-full py-3 bg-white/5 hover:bg-red-500/20 hover:text-red-400 border border-white/10 rounded-2xl font-bold text-sm text-gray-400 transition-colors"
                                 >
-                                    Quit Game
+                                    Leave Game
                                 </button>
                             </div>
                         </motion.div>
                     </motion.div>
                 )}
             </AnimatePresence>
+
+            {/* Visual Card-Based How to Play Modal (Accessible anytime from Pause Menu) */}
+            <HowToPlayModal
+                isOpen={showHowToPlayModal}
+                onClose={() => setShowHowToPlayModal(false)}
+            />
+
+            {/* First-Run Interactive Spotlight Walkthrough on the Real Game Screen */}
+            <TutorialOverlay
+                isOpen={showTutorial}
+                onComplete={handleTutorialComplete}
+                phase={walkthroughPhase}
+                onNextPhase={handleNextWalkthroughPhase}
+                targetValue={target}
+                guidedPair={guidedPair ? { valA: guidedPair.valA, valB: guidedPair.valB, op: guidedPair.op } : null}
+                lastSolvedOp={walkthroughLastOp || lastOperator}
+                selectedCount={selectedOnBoardCount}
+            />
 
             {/* Game Over Modal (Survival Mode) */}
             <AnimatePresence>
@@ -575,15 +840,17 @@ export const GameScreen = () => {
                         <motion.div
                             initial={{ scale: 0.9, y: 20 }}
                             animate={{ scale: 1, y: 0 }}
-                            className="bg-gray-900 w-full max-w-sm rounded-[32px] p-8 border border-red-500/30 shadow-2xl relative overflow-hidden"
+                            className="bg-[#12131f] w-full max-w-sm rounded-3xl p-8 border border-white/10 shadow-2xl relative overflow-hidden"
                         >
                             {/* Background decoration */}
-                            <div className="absolute top-0 left-0 right-0 h-32 bg-gradient-to-b from-red-500/20 to-transparent pointer-events-none" />
+                            <div className="absolute top-0 left-0 right-0 h-32 bg-gradient-to-b from-blue-500/15 to-transparent pointer-events-none" />
 
                             <div className="relative z-10 flex flex-col items-center text-center">
                                 {/* Header */}
-                                <div className="mb-2 uppercase tracking-widest text-xs font-bold text-red-400">Time's Up</div>
-                                <h2 className="text-4xl font-black text-white italic tracking-tighter mb-8 drop-shadow-lg">
+                                <div className={`mb-2 uppercase tracking-widest text-xs font-bold ${isNewPersonalBest ? 'text-yellow-400' : 'text-red-400'}`}>
+                                    {isNewPersonalBest ? 'New Best' : "Time's Up"}
+                                </div>
+                                <h2 className="text-4xl font-black text-white italic tracking-tighter mb-6 drop-shadow-lg">
                                     {score === 67 ? (
                                         <motion.span
                                             animate={{
@@ -601,7 +868,7 @@ export const GameScreen = () => {
                                 </h2>
 
                                 {/* Stats Summary */}
-                                <div className={`w-full rounded-2xl p-4 mb-8 ${score === 67 ? 'bg-yellow-500/20 border border-yellow-500/30' : 'bg-white/5'}`}>
+                                <div className={`w-full rounded-2xl p-4 mb-4 ${score === 67 ? 'bg-yellow-500/20 border border-yellow-500/30' : 'bg-white/5 border border-white/5'}`}>
                                     <span className="text-[10px] text-gray-500 font-bold uppercase tracking-wider">Final Score</span>
                                     <motion.div
                                         className={`text-4xl font-black ${score === 67 ? 'text-yellow-400' : 'text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400'}`}
@@ -613,20 +880,63 @@ export const GameScreen = () => {
                                     </motion.div>
                                 </div>
 
+                                {/* Share Score Button */}
+                                <button
+                                    onClick={handleShareScore}
+                                    data-testid="share-score-button"
+                                    className="w-full py-3.5 mb-3 bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 rounded-2xl font-bold text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2"
+                                >
+                                    <svg className="w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+                                    </svg>
+                                    <span>Share Score</span>
+                                </button>
+                                {shareFeedback && (
+                                    <p data-testid="share-feedback" className="text-xs font-bold text-gray-400 mb-3">
+                                        {shareFeedback}
+                                    </p>
+                                )}
+
+                                {/* Subtle Rate Prompt (Only shown on new Personal Best) */}
+                                {showRatePrompt && (
+                                    <div
+                                        data-testid="rate-play-store-prompt"
+                                        className="w-full rounded-2xl px-4 py-3 mb-4 bg-white/5 border border-white/10 flex items-center justify-between gap-3"
+                                    >
+                                        <span className="text-xs font-medium text-gray-300">
+                                            Enjoying Six-7?
+                                        </span>
+                                        <div className="flex items-center gap-3">
+                                            <button
+                                                onClick={handleRateNow}
+                                                className="text-xs font-bold text-yellow-400 hover:text-yellow-300 transition-colors"
+                                            >
+                                                Rate App
+                                            </button>
+                                            <button
+                                                onClick={handleDismissRate}
+                                                className="text-xs font-medium text-gray-500 hover:text-gray-300 transition-colors"
+                                            >
+                                                Not now
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+
                                 <div className="flex gap-3 w-full">
                                     <button
                                         onClick={() => navigate('/')}
-                                        className="flex-1 py-4 bg-white/10 hover:bg-white/20 text-white rounded-2xl font-bold tracking-wider transition-all"
+                                        className="flex-1 py-4 bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 rounded-2xl font-bold tracking-wider uppercase transition-all"
                                     >
                                         EXIT
                                     </button>
                                     <button
                                         onClick={() => window.location.reload()}
-                                        className="flex-1 py-4 bg-blue-600 hover:bg-blue-500 active:scale-95 text-white rounded-2xl font-black tracking-widest shadow-lg shadow-blue-500/25 transition-all flex items-center justify-center gap-2"
+                                        className="flex-1 py-4 bg-yellow-400 hover:bg-yellow-300 active:scale-95 text-gray-950 rounded-2xl font-black tracking-widest uppercase shadow-[0_0_25px_rgba(250,204,21,0.3)] transition-all flex items-center justify-center gap-2"
                                     >
                                         <span>RETRY</span>
                                         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                                         </svg>
                                     </button>
                                 </div>

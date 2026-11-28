@@ -45,7 +45,7 @@ describe('Game lifecycle (pause & hardware events)', () => {
         startPlaying();
         act(() => { window.dispatchEvent(new PopStateEvent('popstate')); });
         expect(screen.getByText('GAME PAUSED')).toBeInTheDocument();
-        expect(screen.getByText('Quit Game')).toBeInTheDocument();
+        expect(screen.getByText('Leave Game')).toBeInTheDocument();
         expect(screen.getByText('RESUME')).toBeInTheDocument();
     });
 

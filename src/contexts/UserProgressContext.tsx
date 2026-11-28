@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import type { ReactNode } from 'react';
 import { useAuth } from './AuthContext';
-import { getUserProgress, saveLevelProgress } from '../firebase';
+import { getUserProgress, saveLevelProgress, markTutorialCompleted } from '../firebase';
 import type { UserProgress, LevelResult } from '../types/game';
 
 // Local Storage Key
@@ -11,6 +11,7 @@ interface UserProgressContextType {
     progress: UserProgress | null;
     loading: boolean;
     saveLevel: (level: number, result: LevelResult) => Promise<void>;
+    completeTutorial: () => Promise<void>;
     refetch: () => Promise<void>; // Added: manual refresh function
 }
 
@@ -110,8 +111,27 @@ export const UserProgressProvider = ({ children }: { children: ReactNode }) => {
         }
     };
 
+    const completeTutorial = useCallback(async () => {
+        const next: UserProgress = progress
+            ? { ...progress, tutorialCompleted: true }
+            : {
+                  currentLevel: 1,
+                  totalStars: 0,
+                  levelStats: {},
+                  unlockedOperators: ['+'],
+                  tutorialCompleted: true,
+              };
+
+        setProgress(next);
+        localStorage.setItem(LS_KEY, JSON.stringify(next));
+
+        if (currentUser) {
+            await markTutorialCompleted(currentUser.uid);
+        }
+    }, [progress, currentUser]);
+
     return (
-        <UserProgressContext.Provider value={{ progress, loading, saveLevel, refetch: loadProgress }}>
+        <UserProgressContext.Provider value={{ progress, loading, saveLevel, completeTutorial, refetch: loadProgress }}>
             {children}
         </UserProgressContext.Provider>
     );
