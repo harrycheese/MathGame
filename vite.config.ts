@@ -57,14 +57,14 @@ export default defineConfig({
         screenshots: [
           {
             src: 'screenshot-survival.png',
-            sizes: '475x879',
+            sizes: '540x960',
             type: 'image/png',
             form_factor: 'narrow',
             label: 'Speed Math Survival Mode'
           },
           {
             src: 'screenshot-profile.png',
-            sizes: '476x894',
+            sizes: '540x960',
             type: 'image/png',
             form_factor: 'narrow',
             label: 'Career Analytics & Stats'

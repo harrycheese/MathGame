@@ -156,8 +156,10 @@ export const ProfileScreen = () => {
             // 2. Delete the entire user document (removes ALL fields including corrupted ones)
             await deleteDoc(userRef);
 
-            // 3. Recreate a fresh user document with defaults
+            // 3. Recreate a fresh user document with defaults & clear local tutorial cache
             await ensureUserDocument(currentUser.uid);
+            localStorage.removeItem('six7_tutorial_completed_v1');
+            localStorage.removeItem('mathGame_progress');
 
             alert("Reset complete! Your data has been wiped.");
             window.location.reload();
@@ -196,32 +198,32 @@ export const ProfileScreen = () => {
                         <h3 className="text-gray-500 font-bold text-xs uppercase tracking-widest pl-2">Career Stats</h3>
 
                         <div className="grid grid-cols-2 gap-3">
-                            <div className="bg-white/5 border border-white/10 rounded-2xl p-4 flex flex-col items-center">
+                            <div className="bg-[#12131f] border border-white/10 rounded-2xl p-4 flex flex-col items-center">
                                 <span className="text-2xl font-black text-white">{stats.totalEquationsSolved}</span>
                                 <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Solved</span>
                             </div>
-                            <div className="bg-white/5 border border-white/10 rounded-2xl p-4 flex flex-col items-center">
+                            <div className="bg-[#12131f] border border-white/10 rounded-2xl p-4 flex flex-col items-center">
                                 <span className="text-2xl font-black text-white">{formatTime(stats.totalTimePlayed)}</span>
                                 <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Time Played</span>
                             </div>
-                            <div className="bg-white/5 border border-white/10 rounded-2xl p-4 flex flex-col items-center">
-                                <span className="text-2xl font-black text-yellow-400">{progress?.totalStars || 0}</span>
-                                <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Stars</span>
+                            <div className="bg-[#12131f] border border-white/10 rounded-2xl p-4 flex flex-col items-center">
+                                <span className="text-2xl font-black text-yellow-400">{stats.totalCombos || 0}</span>
+                                <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Speed Combos</span>
                             </div>
-                            <div className="bg-white/5 border border-white/10 rounded-2xl p-4 flex flex-col items-center">
+                            <div className="bg-[#12131f] border border-white/10 rounded-2xl p-4 flex flex-col items-center">
                                 <span className="text-2xl font-black text-blue-400">{stats.sessionsPlayed}</span>
                                 <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Sessions</span>
                             </div>
                         </div>
 
                         <h3 className="text-gray-500 font-bold text-xs uppercase tracking-widest pl-2 mt-6">Operator Mastery</h3>
-                        <div className="bg-white/5 border border-white/10 rounded-2xl p-5">
+                        <div className="bg-[#12131f] border border-white/10 rounded-2xl p-5">
                             {/* Simple bars for operators */}
                             {[
-                                { key: 'add', label: '+', color: 'bg-blue-500' },
-                                { key: 'subtract', label: '-', color: 'bg-pink-500' },
+                                { key: 'add', label: '+', color: 'bg-emerald-500' },
+                                { key: 'subtract', label: '-', color: 'bg-blue-500' },
                                 { key: 'multiply', label: '×', color: 'bg-purple-500' },
-                                { key: 'divide', label: '÷', color: 'bg-teal-500' },
+                                { key: 'divide', label: '÷', color: 'bg-amber-500' },
                             ].map(op => {
                                 const val = stats.operatorUsage[op.key as keyof typeof stats.operatorUsage] || 0;
                                 const max = Math.max(1, Math.max(...Object.values(stats.operatorUsage)));

@@ -1,4 +1,4 @@
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 
 interface TargetCircleProps {
     target: number;
@@ -159,22 +159,14 @@ export const TargetCircle = ({ target, memeState, squareState, primeState, isRes
                             </motion.div>
                         ) : (
                             // Normal target display
-                            <AnimatePresence mode="wait">
-                                <motion.div
-                                    key={target}
-                                    initial={{ scale: 0.5, opacity: 0 }}
-                                    animate={{ scale: 1, opacity: 1 }}
-                                    transition={{
-                                        type: 'spring',
-                                        stiffness: 400,
-                                        damping: 15,
-                                    }}
-                                    className="text-6xl font-black italic text-white tracking-tight leading-none"
-                                    style={{ textShadow: '0 0 30px rgba(59, 130, 246, 0.5)' }}
-                                >
-                                    {target}
-                                </motion.div>
-                            </AnimatePresence>
+                            <div
+                                key={target}
+                                data-testid="target-value"
+                                className="text-6xl font-black italic text-white tracking-tight leading-none"
+                                style={{ textShadow: '0 0 30px rgba(59, 130, 246, 0.5)' }}
+                            >
+                                {target}
+                            </div>
                         )}
                     </div>
                 </div>

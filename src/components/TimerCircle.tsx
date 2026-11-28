@@ -6,9 +6,10 @@ interface TimerCircleProps {
     maxTime: number; // initial max for calculating percentage
     timeBonus: number | null; // when set, shows +Xs animation inside
     countdown?: number | null; // Pre-game countdown (3, 2, 1)
+    hideCountdown?: boolean; // Show normal clock face while first-run walkthrough is open
 }
 
-export const TimerCircle = ({ timeRemaining, maxTime, timeBonus, countdown }: TimerCircleProps) => {
+export const TimerCircle = ({ timeRemaining, maxTime, timeBonus, countdown, hideCountdown = false }: TimerCircleProps) => {
     const [showBonus, setShowBonus] = useState<number | null>(null);
     const [bonusKey, setBonusKey] = useState(0); // Force re-animation on each bonus
     const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -127,7 +128,7 @@ export const TimerCircle = ({ timeRemaining, maxTime, timeBonus, countdown }: Ti
                 {/* Content (Countdown, Time, or Bonus) */}
                 <div className="absolute inset-0 z-10">
                     <AnimatePresence>
-                        {countdown !== null && countdown !== undefined && countdown > 0 ? (
+                        {!hideCountdown && countdown !== null && countdown !== undefined && countdown > 0 ? (
                             // COUNTDOWN: 3, 2, 1
                             <motion.div
                                 key={`countdown-${countdown}`}
@@ -140,7 +141,7 @@ export const TimerCircle = ({ timeRemaining, maxTime, timeBonus, countdown }: Ti
                             >
                                 {countdown}
                             </motion.div>
-                        ) : countdown === 0 ? (
+                        ) : !hideCountdown && countdown === 0 ? (
                             // GO!
                             <motion.div
                                 key="go"

@@ -34,7 +34,7 @@ No timer, no pressure. Pure mental math practice at your own pace.
 - **Hardware Lifecycle & Pause** - Auto-pauses on Android back button/gesture or app backgrounding with a 3-2-1 resume countdown
 - **Career Analytics** - Track equations solved, total time played, and operator mastery in Firestore
 - **Account Linking** - Seamless guest play with optional email/Google account linking
-- **Automated Testing** - 146 deterministic Vitest tests gating every build and deployment
+- **Automated Testing** - 157 deterministic Vitest tests gating every build and deployment
 - **Native Android Feel** - Fullscreen immersive Trusted Web Activity with Digital Asset Links verification
 
 ## 🛠️ Tech Stack
@@ -88,17 +88,17 @@ VITE_FIREBASE_MEASUREMENT_ID=your_measurement_id
 
 ## 📱 Screenshots
 
-### Gameplay
+<p align="center">
+  <img src="store-listing/feature-graphic-1024x500.png" alt="Six-7 Speed Math Puzzle Feature Graphic" width="100%" />
+</p>
 
-| Campaign Mode | Survival Mode | Zen Mode |
-|:-------------:|:-------------:|:--------:|
-| ![campaign](screenshots/campaign.png) | ![survival](screenshots/survival.png) | ![zen](screenshots/zen.png) |
+| ⚡ Speed Survival | 🔥 Speed Combos (+5s) | 💡 Tactical Power-Ups |
+|:-----------------:|:--------------------:|:---------------------:|
+| ![Speed Survival](store-listing/store-screenshot-1.png) | ![Speed Combos](store-listing/store-screenshot-2.png) | ![Tactical Power-Ups](store-listing/store-screenshot-3.png) |
 
-### Screens
-
-| Level Select | Profile | Login |
-|:------------:|:-------:|:-----:|
-| ![levels](screenshots/levels.png) | ![profile](screenshots/profile.png) | ![login](screenshots/login.png) |
+| 📊 Career Analytics & Mastery | 🎁 Easter Eggs & Bonuses |
+|:-----------------------------:|:------------------------:|
+| ![Career Analytics](store-listing/store-screenshot-4.png) | ![Easter Eggs & Bonuses](store-listing/store-screenshot-5.png) |
 
 ## 🗺️ Roadmap
 

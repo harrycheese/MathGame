@@ -133,7 +133,7 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
 
     // Pre-game countdown effect (3, 2, 1, then start)
     useEffect(() => {
-        if (initialMode !== 'survival' || countdown === null) return;
+        if (initialMode !== 'survival' || countdown === null || isGamePaused) return;
 
         if (countdown > 0) {
             const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
@@ -142,7 +142,7 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
             // Countdown finished, start the game
             setCountdown(null);
         }
-    }, [initialMode, countdown]);
+    }, [initialMode, countdown, isGamePaused]);
 
     // Timer countdown effect (only for survival mode, after countdown finishes)
     // PAUSES during tool animations (Reset Target, Shuffle) AND easter egg animations
@@ -284,10 +284,10 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
             });
         }
 
-        // EASTER EGG: Prime Number Target (only for × and ÷ - relates to prime definition)
+        // EASTER EGG: Prime Number Target (strictly prime identity match: p × 1 or p ÷ 1)
         const isPrimeTarget = isPrime(target);
-        const isPrimeOperator = operator === '×' || operator === '÷';
-        if (isPrimeTarget && isPrimeOperator && !isMeme && !isSquareMatch) {
+        const isPrimeIdentityMatch = (tileA.value === 1 || tileB.value === 1) && (operator === '×' || operator === '÷');
+        if (isPrimeTarget && isPrimeIdentityMatch && !isMeme && !isSquareMatch) {
             const msg = PRIME_MESSAGES[Math.floor(Math.random() * PRIME_MESSAGES.length)];
             setPrimeState(msg);
             setIsTimerPaused(true); // Pause timer during animation
@@ -834,6 +834,11 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
         setIsGamePaused(false);
     }, []);
 
+    // Refresh the combo window timestamp (used when the guided walkthrough enters the Speed Combo step so reading Step 3 doesn't expire the 3.5s window)
+    const armComboWindow = useCallback(() => {
+        lastMatchTimeRef.current = Date.now();
+    }, []);
+
     return {
         grid, target, score, level, isLevelComplete,
         lastOperator, memeState, operatorCounts,
@@ -841,7 +846,7 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
         // Timer state (for survival mode)
         timeRemaining, isGameOver, timeBonus, INITIAL_TIME, countdown,
         // Pause state
-        isGamePaused, pauseGame, resumeGame,
+        isGamePaused, pauseGame, resumeGame, armComboWindow,
         // Power-up tools
         useHint, useFiftyFifty, resetTargetNumber,
         hintState, isShuffling, isResettingTarget, isGridHalved,

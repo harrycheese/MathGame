@@ -135,6 +135,24 @@ describe('Math matching engine', () => {
             clickPair(e, 0, 1);
             expect(e.result.current.memeState).toBe(false);
         });
+
+        it('prime: does NOT trigger prime cue for composite division like 8 ÷ 4 = 2', () => {
+            const e = survival({ 0: 8, 1: 4 }, '÷'); // target 2 (8 ÷ 4 = 2)
+            expect(e.result.current.target).toBe(2);
+            clickPair(e, 0, 1);
+            expect(e.result.current.operatorCounts['÷']).toBe(1);
+            expect(e.result.current.primeState).toBeNull();
+        });
+
+        it('prime: triggers prime cue strictly for prime identity matching like 2 × 1 = 2', () => {
+            const e = survival({ 0: 2, 1: 1 }, '×'); // target 2 (2 × 1 = 2)
+            expect(e.result.current.target).toBe(2);
+            clickPair(e, 0, 1);
+            expect(e.result.current.operatorCounts['×']).toBe(1);
+            expect(e.result.current.primeState).toMatch(/PRIME|PRIIIME|AUTOBOTS|OPTIMUS/);
+            advance(2000);
+            expect(e.result.current.primeState).toBeNull();
+        });
     });
 
     describe('operator gating (campaign)', () => {

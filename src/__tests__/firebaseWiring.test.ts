@@ -54,7 +54,23 @@ describe('real firebase.ts data helpers', () => {
 
         vi.mocked(fs.getDoc).mockResolvedValueOnce({ exists: () => false } as never);
         await ensureUserDocument('u1');
-        expect(fs.setDoc).toHaveBeenCalledWith(undefined, expect.objectContaining({ currentLevel: 1, totalStars: 0 }));
+        expect(fs.setDoc).toHaveBeenCalledWith(
+            undefined,
+            expect.objectContaining({ currentLevel: 1, totalStars: 0, tutorialCompleted: false })
+        );
+    });
+
+    it('markTutorialCompleted persists tutorialCompleted: true in Firestore with merge: true', async () => {
+        const fs = await import('firebase/firestore');
+        const { markTutorialCompleted } = await loadReal();
+
+        vi.mocked(fs.setDoc).mockClear();
+        await markTutorialCompleted('u1');
+        expect(fs.setDoc).toHaveBeenCalledWith(
+            undefined,
+            { tutorialCompleted: true },
+            { merge: true }
+        );
     });
 
     it('getUserProgress returns null when offline instead of throwing', async () => {

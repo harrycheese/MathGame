@@ -120,6 +120,7 @@ export const ensureUserDocument = async (userId: string) => {
                 currentLevel: 1,
                 totalStars: 0,
                 unlockedOperators: ['+'],
+                tutorialCompleted: false,
                 createdAt: Date.now(),
                 analytics: {
                     totalEquationsSolved: 0,
@@ -229,5 +230,15 @@ export const updateSessionAnalytics = async (userId: string, sessionId: string, 
 
     } catch (e) {
         console.error("Error updating analytics:", e);
+    }
+};
+
+// Mark the first-run interactive gameplay walkthrough as completed in Firestore
+export const markTutorialCompleted = async (userId: string): Promise<void> => {
+    try {
+        const userRef = doc(db, 'users', userId);
+        await setDoc(userRef, { tutorialCompleted: true }, { merge: true });
+    } catch {
+        // Silent fail for offline support (localStorage caches fallback)
     }
 };
