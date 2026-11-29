@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import confetti from 'canvas-confetti';
-import { advance, click, clickPair, flat, mountScripted } from '../test/engineHarness';
+import { advance, click, clickPair, flat, mountScripted, findPairs } from '../test/engineHarness';
 
 // Survival-mode scripted board: values 1..12 (level 6 range), all four operators.
 // Tile indexes 0 and 1 feed the first target; indexes 2 and 3 are the tiles we click.
@@ -152,6 +152,33 @@ describe('Math matching engine', () => {
             expect(e.result.current.primeState).toMatch(/PRIME|PRIIIME|AUTOBOTS|OPTIMUS/);
             advance(2000);
             expect(e.result.current.primeState).toBeNull();
+        });
+
+        it('reaching a 5x speed combo triggers comboBurstState and celebratory fanfare', () => {
+            const e = survival({ 0: 3, 1: 4 }, '+');
+            expect(e.result.current.comboBurstState).toBeNull();
+
+            // Match 1
+            clickPair(e, 0, 1);
+            advance(500); // refill
+
+            // Matches 2 through 6 within combo window (reaches 5-streak)
+            for (let i = 0; i < 5; i++) {
+                advance(500);
+                const { grid, target, config } = e.result.current;
+                const pairs = findPairs(grid, target, config.ops);
+                expect(pairs.length).toBeGreaterThan(0);
+                const p = pairs[0];
+                clickPair(e, p.a.row * 6 + p.a.col, p.b.row * 6 + p.b.col);
+                advance(500); // refill
+            }
+
+            expect(e.result.current.comboStreak).toBe(5);
+            expect(e.result.current.comboBurstState).toBe(5);
+
+            // Auto clears after 1800ms
+            advance(1800);
+            expect(e.result.current.comboBurstState).toBeNull();
         });
     });
 

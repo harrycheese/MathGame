@@ -1,12 +1,18 @@
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { sound } from '../utils/sound';
+import { SoundPreviewModal } from '../components/SoundPreviewModal';
 
 export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.harrycheese.sixseven&hl=en-US';
 
 export const IntroScreen = () => {
     const navigate = useNavigate();
     const { currentUser } = useAuth();
+    const isDev = import.meta.env.DEV;
+    const [isMuted, setIsMuted] = useState<boolean>(() => sound.isMuted());
+    const [showSoundPreview, setShowSoundPreview] = useState<boolean>(false);
     const isSignedIn = Boolean(currentUser && !currentUser.isAnonymous);
     const isStandalone = import.meta.env.VITE_APP_MODE === 'standalone';
 
@@ -32,6 +38,23 @@ export const IntroScreen = () => {
 
     return (
         <div className="min-h-screen bg-[#0a0a0f] text-white font-sans flex flex-col items-center justify-center p-4 overflow-hidden relative selection:bg-blue-500/30">
+            {/* Top-Right Audio Mute Toggle */}
+            <div className="absolute top-4 right-4 z-20">
+                <button
+                    type="button"
+                    data-testid="intro-sound-toggle"
+                    onClick={() => {
+                        const next = sound.toggleMute();
+                        setIsMuted(next);
+                    }}
+                    title={isMuted ? 'Sound: Muted' : 'Sound: Enabled'}
+                    aria-label={isMuted ? 'Sound: Muted' : 'Sound: Enabled'}
+                    className="w-10 h-10 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-sm text-gray-300 hover:text-white transition-all backdrop-blur shadow-md active:scale-95"
+                >
+                    {isMuted ? '🔇' : '🔊'}
+                </button>
+            </div>
+
             {/* Ambient Background Glows */}
             <div className="fixed inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-blue-900/20 via-[#0a0a0f] to-[#0a0a0f] pointer-events-none z-0" />
             <div className="absolute inset-0 overflow-hidden pointer-events-none">
@@ -90,6 +113,21 @@ export const IntroScreen = () => {
                         >
                             Profile &amp; Stats
                         </motion.button>
+
+                        {/* Local Dev Only: Sound FX Preview Button */}
+                        {isDev && (
+                            <motion.button
+                                initial={{ opacity: 0, y: 10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ delay: 0.55 }}
+                                onClick={() => setShowSoundPreview(true)}
+                                data-testid="main-test-sounds-button"
+                                className="w-full mt-3 py-3.5 bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/30 rounded-2xl font-bold text-blue-300 hover:text-white transition-all tracking-wider uppercase text-sm flex items-center justify-center gap-2 shadow-lg"
+                            >
+                                <span>🎵</span>
+                                <span>Test Sound Effects (Dev)</span>
+                            </motion.button>
+                        )}
                     </>
                 ) : (
                     <>
@@ -116,6 +154,20 @@ export const IntroScreen = () => {
                         >
                             Sign In
                         </motion.button>
+
+                        {/* Local Dev Only: Sound FX Preview Button */}
+                        {isDev && (
+                            <motion.button
+                                initial={{ opacity: 0, y: 10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ delay: 0.55 }}
+                                onClick={() => setShowSoundPreview(true)}
+                                className="w-full mt-3 py-3.5 bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/30 rounded-2xl font-bold text-blue-300 hover:text-white transition-all tracking-wider uppercase text-sm flex items-center justify-center gap-2 shadow-lg"
+                            >
+                                <span>🎵</span>
+                                <span>Test Sound Effects (Dev)</span>
+                            </motion.button>
+                        )}
                     </>
                 )}
 
@@ -156,6 +208,14 @@ export const IntroScreen = () => {
                     </a>
                 </motion.div>
             </div>
+
+            {/* Local Dev Only: Interactive Sound Preview Modal */}
+            {isDev && (
+                <SoundPreviewModal
+                    isOpen={showSoundPreview}
+                    onClose={() => setShowSoundPreview(false)}
+                />
+            )}
         </div>
     );
 };

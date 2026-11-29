@@ -57,6 +57,56 @@ vi.mock('../firebase', () => ({
 }));
 
 // ---- JSDOM gaps ----
+class MockAudioNode {
+    connect = vi.fn();
+    disconnect = vi.fn();
+}
+
+class MockAudioParam {
+    value = 0;
+    setValueAtTime = vi.fn();
+    linearRampToValueAtTime = vi.fn();
+    exponentialRampToValueAtTime = vi.fn();
+}
+
+class MockOscillatorNode extends MockAudioNode {
+    type = 'sine';
+    frequency = new MockAudioParam();
+    start = vi.fn();
+    stop = vi.fn();
+}
+
+class MockGainNode extends MockAudioNode {
+    gain = new MockAudioParam();
+}
+
+class MockBiquadFilterNode extends MockAudioNode {
+    frequency = new MockAudioParam();
+    type = 'lowpass';
+}
+
+class MockWaveShaperNode extends MockAudioNode {
+    curve: Float32Array | null = null;
+    oversample = 'none';
+}
+
+class MockAudioContext {
+    currentTime = 0;
+    state = 'running';
+    destination = new MockAudioNode();
+    createOscillator = vi.fn(() => new MockOscillatorNode());
+    createGain = vi.fn(() => new MockGainNode());
+    createBiquadFilter = vi.fn(() => new MockBiquadFilterNode());
+    createWaveShaper = vi.fn(() => new MockWaveShaperNode());
+    resume = vi.fn(() => Promise.resolve());
+}
+
+(window as any).AudioContext = MockAudioContext;
+(window as any).webkitAudioContext = MockAudioContext;
+if (!navigator.vibrate) {
+    (navigator as any).vibrate = vi.fn();
+}
+
 if (!window.matchMedia) {
     Object.defineProperty(window, 'matchMedia', {
         writable: true,

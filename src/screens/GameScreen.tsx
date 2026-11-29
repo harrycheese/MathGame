@@ -12,7 +12,9 @@ import { saveSessionAnalytics, updateSessionAnalytics, auth } from '../firebase'
 import type { OperatorStats, TileData } from '../types/game';
 import { TutorialOverlay, TUTORIAL_STORAGE_KEY, WALKTHROUGH_PHASES, type WalkthroughPhase } from '../components/TutorialOverlay';
 import { HowToPlayModal } from '../components/HowToPlayModal';
+import { UltraComboOverlay } from '../components/UltraComboOverlay';
 import { PLAY_STORE_URL } from './IntroScreen';
+import { sound } from '../utils/sound';
 
 export const BEST_SCORE_STORAGE_KEY = 'six7_best_survival_score_v1';
 export const RATE_DISMISSED_STORAGE_KEY = 'six7_rate_prompt_dismissed_v1';
@@ -50,7 +52,7 @@ export const GameScreen = () => {
         // Power-up tools
         useHint, useFiftyFifty, resetTargetNumber,
         hintState, isShuffling, isResettingTarget, isGridHalved,
-        squareState, primeState, // Easter egg states
+        squareState, primeState, comboBurstState, // Easter egg & combo states
         sessionAnalytics,
         startTime
     } = useGameEngine(mode, initialLevel);
@@ -58,6 +60,7 @@ export const GameScreen = () => {
     const [resumeCountdown, setResumeCountdown] = useState<number | null>(null);
     const [showHelp, setShowHelp] = useState<boolean>(false);
     const [showHowToPlayModal, setShowHowToPlayModal] = useState<boolean>(false);
+    const [isMuted, setIsMuted] = useState<boolean>(() => sound.isMuted());
     const [showTutorial, setShowTutorial] = useState<boolean>(() => {
         if (location.state?.showFirstRunTutorial) return true;
         const localFlag = localStorage.getItem(TUTORIAL_STORAGE_KEY);
@@ -158,6 +161,13 @@ export const GameScreen = () => {
             pauseGame();
         }
     }, [showTutorial, pauseGame]);
+
+    // Audio cue on Game Over
+    useEffect(() => {
+        if (isGameOver) {
+            sound.playGameOver();
+        }
+    }, [isGameOver]);
 
     const handleNextWalkthroughPhase = () => {
         const idx = WALKTHROUGH_PHASES.indexOf(walkthroughPhase);
@@ -796,6 +806,19 @@ export const GameScreen = () => {
                                 >
                                     How to Play
                                 </button>
+
+                                <button
+                                    type="button"
+                                    data-testid="pause-sound-toggle"
+                                    onClick={() => {
+                                        const nextMuted = sound.toggleMute();
+                                        setIsMuted(nextMuted);
+                                    }}
+                                    disabled={resumeCountdown !== null}
+                                    className="w-full py-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-2xl font-bold text-sm text-gray-300 transition-colors flex items-center justify-center gap-2"
+                                >
+                                    <span>{isMuted ? '🔇 Sound: OFF' : '🔊 Sound: ON'}</span>
+                                </button>
                                 
                                 <button
                                     onClick={handleConfirmAbandon}
@@ -815,6 +838,9 @@ export const GameScreen = () => {
                 isOpen={showHowToPlayModal}
                 onClose={() => setShowHowToPlayModal(false)}
             />
+
+            {/* 5X Ultra Speed Combo Overlay Celebration */}
+            <UltraComboOverlay comboStreak={comboBurstState} />
 
             {/* First-Run Interactive Spotlight Walkthrough on the Real Game Screen */}
             <TutorialOverlay

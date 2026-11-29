@@ -3,6 +3,7 @@ import type { TileData } from '../types/game';
 import confetti from 'canvas-confetti';
 import { getLevelConfig } from '../config/levelConfig';
 import type { LevelConfig } from '../config/levelConfig';
+import { sound } from '../utils/sound';
 
 const GRID_SIZE = 6;
 
@@ -60,6 +61,7 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
     // Easter Egg States
     const [squareState, setSquareState] = useState<string | null>(null); // Message for square easter egg
     const [primeState, setPrimeState] = useState<string | null>(null); // Message for prime easter egg
+    const [comboBurstState, setComboBurstState] = useState<number | null>(null); // 5x Speed Combo celebration state
 
     // Timer State (for Survival mode)
     const INITIAL_TIME = 60; // seconds
@@ -134,6 +136,8 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
     // Pre-game countdown effect (3, 2, 1, then start)
     useEffect(() => {
         if (initialMode !== 'survival' || countdown === null || isGamePaused) return;
+
+        sound.playCountdown(countdown);
 
         if (countdown > 0) {
             const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
@@ -244,6 +248,7 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
         // EASTER EGG Check (Meme - Six Seven)
         const isMeme = (tileA.value === 6 && tileB.value === 7) || (tileA.value === 7 && tileB.value === 6);
         if (isMeme) {
+            sound.playEasterEgg('meme');
             setMemeState(true);
             setIsTimerPaused(true); // Pause timer during animation
             setTimeout(() => {
@@ -267,6 +272,7 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
         // EASTER EGG: Perfect Square (e.g., 2×2=4, 3×3=9)
         const isSquareMatch = operator === '×' && tileA.value === tileB.value && isPerfectSquare(target);
         if (isSquareMatch && !isMeme) {
+            sound.playEasterEgg('square');
             const msg = SQUARE_MESSAGES[Math.floor(Math.random() * SQUARE_MESSAGES.length)];
             setSquareState(msg);
             setIsTimerPaused(true); // Pause timer during animation
@@ -288,6 +294,7 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
         const isPrimeTarget = isPrime(target);
         const isPrimeIdentityMatch = (tileA.value === 1 || tileB.value === 1) && (operator === '×' || operator === '÷');
         if (isPrimeTarget && isPrimeIdentityMatch && !isMeme && !isSquareMatch) {
+            sound.playEasterEgg('prime');
             const msg = PRIME_MESSAGES[Math.floor(Math.random() * PRIME_MESSAGES.length)];
             setPrimeState(msg);
             setIsTimerPaused(true); // Pause timer during animation
@@ -323,12 +330,33 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
             setComboStreak(p => {
                 const newStreak = p + 1;
                 setMaxComboStreak(m => Math.max(m, newStreak));
+                if (newStreak === 5) {
+                    setComboBurstState(5);
+                    setIsTimerPaused(true);
+                    sound.playMegaCombo(5);
+                    setTimeout(() => {
+                        setComboBurstState(null);
+                        setIsTimerPaused(false);
+                    }, 1800);
+                    confetti({
+                        particleCount: 220,
+                        spread: 130,
+                        origin: { x: 0.5, y: 0.4 },
+                        colors: ['#F59E0B', '#EF4444', '#FCD34D', '#FFFFFF'],
+                        ticks: 250,
+                    });
+                } else {
+                    sound.playCombo(newStreak);
+                }
                 return newStreak;
             });
             setTotalCombos(prev => prev + 1);
             finalPoints = Math.floor(points * (1 + (comboStreak * 0.1)));
         } else {
             setComboStreak(0);
+            if (!isMeme && !isSquareMatch && !(isPrimeTarget && isPrimeIdentityMatch)) {
+                sound.playMatch(operator);
+            }
         }
 
         setScore(s => s + finalPoints);
@@ -459,6 +487,7 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
     }, [comboStreak, generateNumber, generateTarget, config, score, initialMode, isGridHalved, target, operatorCounts, startTime]);
 
     const handleMatchFail = useCallback((tileA: TileData, tileB: TileData) => {
+        sound.playWrong();
         setGrid(prev => prev.map(row => row.map(t => {
             if (t.id === tileA.id || t.id === tileB.id) return { ...t, status: 'wrong' as const };
             return t;
@@ -510,6 +539,8 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
 
         // Block new selections if already processing 2 tiles
         if (selectedTiles.length >= 2 && tile.status !== 'selected') return;
+
+        sound.playTileTap();
 
         if (tile.status === 'selected') {
             setGrid(prev => prev.map(r => r.map(t =>
@@ -564,6 +595,7 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
 
     // POWER-UP: Hint - Highlights one valid tile
     const useHint = useCallback(() => {
+        sound.playPowerUp('hint');
         // Clear any current selection to prevent state desync
         if (selectedTiles.length > 0) {
             setSelectedTiles([]);
@@ -587,6 +619,8 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
     // POWER-UP: 50/50 - Removes half the tiles with gravity effect
     const useFiftyFifty = useCallback(() => {
         if (isGridHalved) return; // Already used
+
+        sound.playPowerUp('fiftyFifty');
 
         const validPairs = findValidPairs(grid, target, config.ops);
         if (validPairs.length === 0) return;
@@ -662,6 +696,7 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
 
     // POWER-UP: Reset Target - Generates new target with animation
     const resetTargetNumber = useCallback(() => {
+        sound.playPowerUp('reroll');
         setIsResettingTarget(true);
         applyTimePenalty(3);
 
@@ -731,6 +766,7 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
 
     // SHUFFLE with smooth slot machine animation (progressive timing)
     const shuffleBoard = useCallback(() => {
+        sound.playPowerUp('shuffle');
         setIsShuffling(true);
         applyTimePenalty(3);
         // setHintedTileId(null); // Keep hint active
@@ -851,7 +887,7 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
         useHint, useFiftyFifty, resetTargetNumber,
         hintState, isShuffling, isResettingTarget, isGridHalved,
         // Easter Egg states
-        squareState, primeState,
+        squareState, primeState, comboBurstState, comboStreak,
         // Analytics
         sessionAnalytics: {
             operatorCounts,
