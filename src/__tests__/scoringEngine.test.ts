@@ -112,7 +112,8 @@ describe('Scoring engine', () => {
             expect(e.result.current.timeRemaining).toBe(68);
             expect(e.result.current.timeBonus).toBe(5);
 
-            nextMatch(e, 4000); // slow => normal again
+            // Wait 6000ms: Match 2 was Square Up (2000ms animation pause), so 6000ms = 2000ms animation + 4000ms slow (>3.5s)
+            nextMatch(e, 6000); // slow => normal again
             expect(e.result.current.timeRemaining).toBe(71);
         });
 

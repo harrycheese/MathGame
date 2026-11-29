@@ -48,6 +48,7 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
     const [selectedTiles, setSelectedTiles] = useState<TileData[]>([]);
     const [comboStreak, setComboStreak] = useState<number>(0);
     const lastMatchTimeRef = useRef<number>(0); // Using ref to avoid stale closure
+    const matchCountRef = useRef<number>(0);
     const [lastOperator, setLastOperator] = useState<string | null>(null);
     const [operatorCounts, setOperatorCounts] = useState<Record<string, number>>({
         '+': 0, '-': 0, '×': 0, '÷': 0
@@ -224,7 +225,7 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
         if (op === '×') opMult = 2.0;
         if (op === '÷') opMult = 3.0;
         const magnitude = 1 + ((valA + valB) / 100);
-        const safeTime = Math.min(timeTaken, 10000);
+        const safeTime = Math.max(0, Math.min(timeTaken, 10000));
         const speedRatio = Math.max(0, (5000 - safeTime) / 5000);
         const speedBonus = 1 + (speedRatio);
         return Math.floor(BASE * opMult * magnitude * speedBonus);
@@ -240,6 +241,7 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
 
     const handleMatchSuccess = useCallback((tileA: TileData, tileB: TileData, operator: string) => {
         setHintState(null); // Clear hint on successful match
+        const matchId = ++matchCountRef.current;
         const now = Date.now();
         const timeSinceLast = lastMatchTimeRef.current > 0 ? now - lastMatchTimeRef.current : Infinity;
 
@@ -254,6 +256,9 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
             setTimeout(() => {
                 setMemeState(false);
                 setIsTimerPaused(false); // Resume timer
+                if (matchCountRef.current === matchId) {
+                    lastMatchTimeRef.current = Date.now(); // Re-arm combo window after animation completes
+                }
             }, 2000);
 
             // EXPLOSION EFFECT
@@ -279,6 +284,9 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
             setTimeout(() => {
                 setSquareState(null);
                 setIsTimerPaused(false); // Resume timer
+                if (matchCountRef.current === matchId) {
+                    lastMatchTimeRef.current = Date.now(); // Re-arm combo window after animation completes
+                }
             }, 2000);
             // Square confetti effect
             confetti({
@@ -301,6 +309,9 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
             setTimeout(() => {
                 setPrimeState(null);
                 setIsTimerPaused(false); // Resume timer
+                if (matchCountRef.current === matchId) {
+                    lastMatchTimeRef.current = Date.now(); // Re-arm combo window after animation completes
+                }
             }, 2000);
             // Robot/metallic confetti
             confetti({
@@ -337,6 +348,9 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
                     setTimeout(() => {
                         setComboBurstState(null);
                         setIsTimerPaused(false);
+                        if (matchCountRef.current === matchId) {
+                            lastMatchTimeRef.current = Date.now(); // Re-arm combo window after 5x burst celebration
+                        }
                     }, 1800);
                     confetti({
                         particleCount: 220,
@@ -595,7 +609,6 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
 
     // POWER-UP: Hint - Highlights one valid tile
     const useHint = useCallback(() => {
-        sound.playPowerUp('hint');
         // Clear any current selection to prevent state desync
         if (selectedTiles.length > 0) {
             setSelectedTiles([]);
@@ -606,15 +619,23 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
 
         const validPairs = findValidPairs(grid, target, config.ops);
         if (validPairs.length > 0) {
-            // Pick a random valid pair and highlight one tile
+            sound.playPowerUp('hint');
+            // Pick a pair. If hint is already active, prefer picking the other partner tile!
             const pair = validPairs[Math.floor(Math.random() * validPairs.length)];
-            const tileToHint = Math.random() > 0.5 ? pair.tileA : pair.tileB;
+            let tileToHint = pair.tileA;
+            if (hintState && hintState.tileId === pair.tileA.id) {
+                tileToHint = pair.tileB;
+            } else if (hintState && hintState.tileId === pair.tileB.id) {
+                tileToHint = pair.tileA;
+            } else {
+                tileToHint = Math.random() > 0.5 ? pair.tileA : pair.tileB;
+            }
             setHintState({ tileId: tileToHint.id, operator: pair.operator });
 
             // Time penalty in survival mode
             applyTimePenalty(3);
         }
-    }, [grid, target, config.ops, findValidPairs, initialMode, applyTimePenalty, selectedTiles.length]);
+    }, [grid, target, config.ops, findValidPairs, initialMode, applyTimePenalty, selectedTiles.length, hintState]);
 
     // POWER-UP: 50/50 - Removes half the tiles with gravity effect
     const useFiftyFifty = useCallback(() => {
@@ -759,6 +780,7 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
 
                 setTarget(finalTarget);
                 setIsResettingTarget(false);
+                lastMatchTimeRef.current = Date.now(); // Re-arm combo window after target reset
                 // Penalty already applied at start via applyTimePenalty
             }
         }, 80);
@@ -810,6 +832,7 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
                 setTimeout(runCycle, timings[cycleIndex]);
             } else {
                 setIsShuffling(false);
+                lastMatchTimeRef.current = Date.now(); // Re-arm combo window after shuffle completes
 
                 // Final check: If hint is active, ensure the specific highlighted TILE has a valid match
                 // Final check: If hint is active, ensure the specific highlighted TILE has a valid match
@@ -868,6 +891,7 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
 
     const resumeGame = useCallback(() => {
         setIsGamePaused(false);
+        lastMatchTimeRef.current = Date.now(); // Re-arm combo window on resume
     }, []);
 
     // Refresh the combo window timestamp (used when the guided walkthrough enters the Speed Combo step so reading Step 3 doesn't expire the 3.5s window)

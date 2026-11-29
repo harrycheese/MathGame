@@ -180,6 +180,34 @@ describe('Math matching engine', () => {
             advance(1800);
             expect(e.result.current.comboBurstState).toBeNull();
         });
+
+        it('preserves combo streak across square easter egg animation pause', () => {
+            // Setup board where target is 4 (2 * 2 = 4)
+            const e = survival({ 0: 2, 1: 2 }, '×');
+            expect(e.result.current.target).toBe(4);
+
+            // Match 1 triggers square easter egg (2×2=4)
+            clickPair(e, 0, 1);
+            expect(e.result.current.squareState).toMatch(/SQUARE|SQUARED|BOXY/);
+
+            // Animation takes 2000ms
+            advance(2000);
+            expect(e.result.current.squareState).toBeNull();
+
+            // Refill takes 500ms
+            advance(500);
+
+            // Next match is made 2000ms after animation ended (total elapsed time 4500ms > 3500ms)
+            advance(2000);
+            const { grid, target, config } = e.result.current;
+            const pairs = findPairs(grid, target, config.ops);
+            expect(pairs.length).toBeGreaterThan(0);
+            const p = pairs[0];
+            clickPair(e, p.a.row * 6 + p.a.col, p.b.row * 6 + p.b.col);
+
+            // The combo streak must continue (must be at least 1, NOT 0!)
+            expect(e.result.current.comboStreak).toBeGreaterThan(0);
+        });
     });
 
     describe('operator gating (campaign)', () => {
