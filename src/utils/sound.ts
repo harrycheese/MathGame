@@ -72,15 +72,25 @@ class MathSoundEngine {
         return this.muted;
     }
 
-    private triggerHaptic(durationMs: number | number[] = 15): void {
-        if (this.muted) return;
+    private triggerHaptic(pattern: number | number[] = 45): void {
         if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
             try {
-                navigator.vibrate(durationMs);
+                // Wrap in array pattern to bypass Chromium Android bug #436751434 where single integers <= 1000ms are ignored
+                // Also ensures duration is >= 35ms so Android ERM/LRA motors have physical spin-up time to actuate
+                const p = Array.isArray(pattern) ? pattern : [pattern];
+                navigator.vibrate(p);
             } catch {
                 // Silently ignore if haptics unavailable
             }
         }
+    }
+
+    /**
+     * Direct haptic trigger for testing or explicit tactile feedback
+     */
+    public triggerDirectHaptic(pattern: number | number[] = [60, 40, 100]): boolean {
+        this.triggerHaptic(pattern);
+        return typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
     }
 
     /**
@@ -89,11 +99,11 @@ class MathSoundEngine {
      * and subtle harmonic saturation for a tactile, chunky, rubbery arcade pop.
      */
     public playTileTap(): void {
+        this.triggerHaptic([45]);
         if (this.muted) return;
         const ctx = this.getContext();
         if (!ctx) return;
 
-        this.triggerHaptic(12);
         const now = ctx.currentTime;
 
         // Layer 1: Crunchy pitch-dive snap (750Hz -> 65Hz)
@@ -193,11 +203,11 @@ class MathSoundEngine {
      * - ÷ (Division): Resonant octave split blast (C5 + G5 + C6)
      */
     public playMatch(operator: string = '+'): void {
+        this.triggerHaptic([45, 40, 50]);
         if (this.muted) return;
         const ctx = this.getContext();
         if (!ctx) return;
 
-        this.triggerHaptic([20, 25]);
         const now = ctx.currentTime;
 
         // Crunch impact first
@@ -238,11 +248,11 @@ class MathSoundEngine {
      * Escalates dramatically in both pitch and note count as the streak increases!
      */
     public playCombo(streak: number = 1): void {
+        this.triggerHaptic([35, 30, 45, 30, 60]);
         if (this.muted) return;
         const ctx = this.getContext();
         if (!ctx) return;
 
-        this.triggerHaptic([20, 30, 40]);
         const now = ctx.currentTime;
 
         // Base frequency scales upward with combo level
@@ -268,11 +278,11 @@ class MathSoundEngine {
      * multi-octave brass ascent, and shimmering fireworks overtones.
      */
     public playMegaCombo(_streak: number = 5): void {
+        this.triggerHaptic([50, 30, 50, 30, 100]);
         if (this.muted) return;
         const ctx = this.getContext();
         if (!ctx) return;
 
-        this.triggerHaptic([30, 20, 40, 20, 60]);
         const now = ctx.currentTime;
 
         // Sub-bass impact slam
@@ -320,11 +330,11 @@ class MathSoundEngine {
      * Conveys high stakes and immediate feedback without a grating electronic buzzer.
      */
     public playWrong(): void {
+        this.triggerHaptic([70, 40, 80]);
         if (this.muted) return;
         const ctx = this.getContext();
         if (!ctx) return;
 
-        this.triggerHaptic([45, 25, 50]);
         const now = ctx.currentTime;
 
         // Layer 1: Dramatic 808 pitch dive (190Hz -> 38Hz)
@@ -377,11 +387,11 @@ class MathSoundEngine {
      * - Reroll: "Jackpot Surge" — Rapid mechanical tumbler surge into a bright jackpot flourish
      */
     public playPowerUp(type: 'hint' | 'shuffle' | 'fiftyFifty' | 'reroll'): void {
+        this.triggerHaptic([40, 30, 55]);
         if (this.muted) return;
         const ctx = this.getContext();
         if (!ctx) return;
 
-        this.triggerHaptic([20, 25, 35]);
         const now = ctx.currentTime;
 
         switch (type) {
@@ -488,6 +498,12 @@ class MathSoundEngine {
      * GO!: Deep sub-impact into a glorious starting chord blast!
      */
     public playCountdown(count: number): void {
+        if (count > 0) {
+            this.triggerHaptic([35]);
+        } else {
+            this.triggerHaptic([50, 35, 90]);
+        }
+
         if (this.muted) return;
         const ctx = this.getContext();
         if (!ctx) return;
@@ -496,7 +512,6 @@ class MathSoundEngine {
 
         if (count > 0) {
             // Chunky arcade punch-tick
-            this.triggerHaptic(12);
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
             osc.type = 'triangle';
@@ -510,7 +525,6 @@ class MathSoundEngine {
             osc.stop(now + 0.07);
         } else {
             // GO! Radiant starting chord blast with sub-bass drop
-            this.triggerHaptic([30, 25, 45]);
             this.playJuicyTone(ctx, 440.00, now, 0.65, 0.25); // A4
             this.playJuicyTone(ctx, 659.25, now + 0.02, 0.65, 0.25); // E5
             this.playJuicyTone(ctx, 880.00, now + 0.04, 0.75, 0.28); // A5
@@ -524,6 +538,14 @@ class MathSoundEngine {
      * - 6 & 7: "Six-7 Anthem" Catchy 2-Part Title Hook ("Six... SEVEN!") + 808 sub-bass drop + "Lucky 7" dominant 7th power chord + firework sparkles
      */
     public playEasterEgg(type: 'meme' | 'square' | 'prime'): void {
+        if (type === 'prime') {
+            this.triggerHaptic([35, 25, 35, 25, 35]);
+        } else if (type === 'square') {
+            this.triggerHaptic([35, 30, 35, 30, 70]);
+        } else {
+            this.triggerHaptic([25, 30, 25, 30, 25, 30, 45, 140]);
+        }
+
         if (this.muted) return;
         const ctx = this.getContext();
         if (!ctx) return;
@@ -531,7 +553,6 @@ class MathSoundEngine {
         const now = ctx.currentTime;
 
         if (type === 'prime') {
-            this.triggerHaptic([20, 20, 20, 20, 20]);
             // Robotic 8-bit laser sequence
             [523.25, 659.25, 783.99, 1046.50, 1318.51].forEach((freq, idx) => {
                 const t = now + idx * 0.045;
@@ -572,7 +593,6 @@ class MathSoundEngine {
             // "Six-7 Anthem" — Catchy 2-Part Title Hook:
             // Part 1: "Siiiiix..." — 6 playful syncopated bounce notes with funky vocal pitch scoop
             // Part 2: "...SEVENNN!" — Big 808 sub-bass drop + "Lucky 7" dominant 7th power chord + golden firework shimmer!
-            this.triggerHaptic([15, 25, 15, 25, 15, 25, 35, 130]);
 
             // Funky vocal talk-box scoop ("Siiiiix...")
             const vocalOsc = ctx.createOscillator();
@@ -658,11 +678,11 @@ class MathSoundEngine {
      * Game Over: Dramatic melancholic resolution with sub-bass drop
      */
     public playGameOver(): void {
+        this.triggerHaptic([60, 50, 90]);
         if (this.muted) return;
         const ctx = this.getContext();
         if (!ctx) return;
 
-        this.triggerHaptic([40, 50]);
         const now = ctx.currentTime;
 
         // Melodic step descent

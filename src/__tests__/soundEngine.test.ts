@@ -79,7 +79,7 @@ describe('MathSoundEngine', () => {
     it('plays the 6-7 anthem with bouncy lead-in, 808 sub-drop and 7th chord', () => {
         const vibrateSpy = vi.spyOn(navigator, 'vibrate');
         sound.playEasterEgg('meme');
-        expect(vibrateSpy).toHaveBeenCalledWith(expect.arrayContaining([15, 25, 15, 25, 15, 25, 35, 130]));
+        expect(vibrateSpy).toHaveBeenCalledWith(expect.arrayContaining([25, 30, 25, 30, 25, 30, 45, 140]));
     });
 
     it('plays Game Over melody', () => {

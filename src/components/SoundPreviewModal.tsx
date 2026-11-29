@@ -28,6 +28,7 @@ export const SoundPreviewModal = ({ isOpen, onClose }: SoundPreviewModalProps) =
         { label: '🌟 Six-7 Signature Easter Egg', desc: 'Catchy 2-part title hook ("Six... SEVEN!") + 808 drop + golden shimmer', action: () => sound.playEasterEgg('meme') },
         { label: '🤖 Prime Easter Egg', desc: 'Robotic 8-bit laser sequence', action: () => sound.playEasterEgg('prime') },
         { label: '🧊 Square Easter Egg', desc: 'Geometric 4-Corner Holographic Lock', action: () => sound.playEasterEgg('square') },
+        { label: '📳 Mobile Haptic Pulse', desc: 'Direct vibration motor test ([60, 40, 100] ms pattern)', action: () => sound.triggerDirectHaptic([60, 40, 100]) },
         { label: '💀 Game Over', desc: 'Melancholic descent + sub-bass landing', action: () => sound.playGameOver() },
     ];
 
