@@ -521,17 +521,17 @@ class MathSoundEngine {
      * Easter Egg Fanfare:
      * - Prime: Robotic 8-bit arcade arpeggio
      * - Square: Full stereo harmonic chord blast
-     * - 6 & 7: Playful retro victory fanfare
+     * - 6 & 7: "Six-7 Anthem" Catchy 2-Part Title Hook ("Six... SEVEN!") + 808 sub-bass drop + "Lucky 7" dominant 7th power chord + firework sparkles
      */
     public playEasterEgg(type: 'meme' | 'square' | 'prime'): void {
         if (this.muted) return;
         const ctx = this.getContext();
         if (!ctx) return;
 
-        this.triggerHaptic([25, 25, 25, 25]);
         const now = ctx.currentTime;
 
         if (type === 'prime') {
+            this.triggerHaptic([20, 20, 20, 20, 20]);
             // Robotic 8-bit laser sequence
             [523.25, 659.25, 783.99, 1046.50, 1318.51].forEach((freq, idx) => {
                 const t = now + idx * 0.045;
@@ -547,6 +547,7 @@ class MathSoundEngine {
                 osc.stop(t + 0.055);
             });
         } else if (type === 'square') {
+            this.triggerHaptic([20, 20, 20, 20, 45]);
             // "Geometric 4-Corner Holographic Lock" (completely distinct from GO start chord)
             // 4 fast geometric laser pings around the 4 corners of the square:
             const cornerFreqs = [329.63, 493.88, 659.25, 987.77]; // E4 -> B4 -> E5 -> B5
@@ -568,9 +569,87 @@ class MathSoundEngine {
             this.playJuicyTone(ctx, 587.33, now + 0.14, 0.55, 0.25, 'triangle'); // D5
             this.playJuicyTone(ctx, 1174.66, now + 0.16, 0.60, 0.22, 'sine'); // D6
         } else {
-            // 6 & 7 meme fanfare
-            [523.25, 659.25, 783.99, 1046.50].forEach((freq, idx) => {
-                this.playJuicyTone(ctx, freq, now + idx * 0.05, 0.45, 0.24);
+            // "Six-7 Anthem" — Catchy 2-Part Title Hook:
+            // Part 1: "Siiiiix..." — 6 playful syncopated bounce notes with funky vocal pitch scoop
+            // Part 2: "...SEVENNN!" — Big 808 sub-bass drop + "Lucky 7" dominant 7th power chord + golden firework shimmer!
+            this.triggerHaptic([15, 25, 15, 25, 15, 25, 35, 130]);
+
+            // Funky vocal talk-box scoop ("Siiiiix...")
+            const vocalOsc = ctx.createOscillator();
+            const vocalGain = ctx.createGain();
+            const vocalFilter = ctx.createBiquadFilter();
+            vocalOsc.type = 'sawtooth';
+            vocalFilter.type = 'bandpass';
+            vocalFilter.Q.setValueAtTime(3.5, now);
+            vocalFilter.frequency.setValueAtTime(350, now);
+            vocalFilter.frequency.exponentialRampToValueAtTime(750, now + 0.28);
+
+            vocalOsc.frequency.setValueAtTime(293.66, now); // D4
+            vocalOsc.frequency.exponentialRampToValueAtTime(587.33, now + 0.28); // D5 scoop
+            vocalGain.gain.setValueAtTime(0.001, now);
+            vocalGain.gain.linearRampToValueAtTime(0.18, now + 0.04);
+            vocalGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.30);
+
+            vocalOsc.connect(vocalFilter);
+            vocalFilter.connect(vocalGain);
+            vocalGain.connect(ctx.destination);
+            vocalOsc.start(now);
+            vocalOsc.stop(now + 0.32);
+
+            // 6 energetic syncopated bounce notes (The "Six" phrase)
+            const sixNotes = [392.00, 440.00, 523.25, 587.33, 659.25, 783.99]; // G4 -> A4 -> C5 -> D5 -> E5 -> G5
+            sixNotes.forEach((freq, idx) => {
+                const t = now + idx * 0.045;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, t);
+                osc.frequency.exponentialRampToValueAtTime(freq * 1.04, t + 0.015); // springy pop
+                gain.gain.setValueAtTime(0.20, t);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + 0.042);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(t);
+                osc.stop(t + 0.045);
+            });
+
+            // Suspense breath at ~0.30s ... then THE DROP at now + 0.34s!
+            const dropTime = now + 0.34;
+
+            // 808 Sub-Bass Impact Boom ("SEVEN!")
+            const sub = ctx.createOscillator();
+            const subGain = ctx.createGain();
+            sub.type = 'sine';
+            sub.frequency.setValueAtTime(115, dropTime);
+            sub.frequency.exponentialRampToValueAtTime(42, dropTime + 0.38);
+            subGain.gain.setValueAtTime(0.38, dropTime);
+            subGain.gain.exponentialRampToValueAtTime(0.0001, dropTime + 0.45);
+            sub.connect(subGain);
+            subGain.connect(ctx.destination);
+            sub.start(dropTime);
+            sub.stop(dropTime + 0.48);
+
+            // "Lucky 7" Dominant 7th Chord Blast (G5 + B5 + D6 + F6)
+            const chord = [783.99, 987.77, 1174.66, 1396.91];
+            chord.forEach((freq, i) => {
+                this.playJuicyTone(ctx, freq, dropTime + i * 0.012, 0.65, 0.22, 'triangle');
+            });
+
+            // High fireworks golden confetti shimmer
+            const sparkles = [1760.00, 2093.00, 2489.02, 2793.83, 3135.96];
+            sparkles.forEach((freq, idx) => {
+                const t = dropTime + 0.08 + idx * 0.032;
+                const sOsc = ctx.createOscillator();
+                const sGain = ctx.createGain();
+                sOsc.type = 'sine';
+                sOsc.frequency.setValueAtTime(freq, t);
+                sGain.gain.setValueAtTime(0.001, t);
+                sGain.gain.linearRampToValueAtTime(0.12, t + 0.005);
+                sGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+                sOsc.connect(sGain);
+                sGain.connect(ctx.destination);
+                sOsc.start(t);
+                sOsc.stop(t + 0.08);
             });
         }
     }

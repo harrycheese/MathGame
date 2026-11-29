@@ -3,7 +3,8 @@
         "target": "six-seven",
         "public": "dist",
         "predeploy": [
-            "npm test"
+            "npm test",
+            "npm run build:standalone"
         ],
         "ignore": [
             "firebase.json",

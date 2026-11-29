@@ -25,6 +25,7 @@ export const SoundPreviewModal = ({ isOpen, onClose }: SoundPreviewModalProps) =
         { label: '🎲 Reroll Jackpot', desc: 'Jackpot Energy Surge flourish', action: () => sound.playPowerUp('reroll') },
         { label: '⏱️ 3-2-1 Countdown', desc: 'Chunky arcade punch-tick', action: () => sound.playCountdown(3) },
         { label: '🚀 GO! Starting Blast', desc: 'Radiant chord blast with sub impact', action: () => sound.playCountdown(0) },
+        { label: '🌟 Six-7 Signature Easter Egg', desc: 'Catchy 2-part title hook ("Six... SEVEN!") + 808 drop + golden shimmer', action: () => sound.playEasterEgg('meme') },
         { label: '🤖 Prime Easter Egg', desc: 'Robotic 8-bit laser sequence', action: () => sound.playEasterEgg('prime') },
         { label: '🧊 Square Easter Egg', desc: 'Geometric 4-Corner Holographic Lock', action: () => sound.playEasterEgg('square') },
         { label: '💀 Game Over', desc: 'Melancholic descent + sub-bass landing', action: () => sound.playGameOver() },

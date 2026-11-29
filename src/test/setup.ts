@@ -82,6 +82,8 @@ class MockGainNode extends MockAudioNode {
 
 class MockBiquadFilterNode extends MockAudioNode {
     frequency = new MockAudioParam();
+    Q = new MockAudioParam();
+    gain = new MockAudioParam();
     type = 'lowpass';
 }
 
