@@ -299,11 +299,7 @@ export const ProfileScreen = ({ initialTab = 'career' }: ProfileScreenProps) => 
                 const res = await requestPushOptIn(currentUser.uid);
                 if (res.granted) {
                     setPushEnabled(true);
-                    setPushStatusMsg(
-                        res.token
-                            ? 'Comeback reminders enabled!'
-                            : 'Reminders enabled! (Add VAPID key for background push)'
-                    );
+                    setPushStatusMsg('Comeback reminders enabled!');
                 } else {
                     setPushEnabled(false);
                     setPushStatusMsg(
