@@ -246,11 +246,18 @@ export const GameScreen = () => {
     const isControlsDisabled = showTutorial ? !isWalkthroughPowerupStep : isInteractionsDisabled;
 
     // Intercept Android Back Button (Hardware / Gesture)
+    const hasPushedGuardRef = useRef(false);
+    const isLeavingRef = useRef(false);
+
     useEffect(() => {
-        // Push a dummy history state to intercept the back action
-        window.history.pushState({ modal: 'game-active' }, '');
+        // Push a dummy history state once per GameScreen mount to intercept the back action
+        if (!hasPushedGuardRef.current) {
+            hasPushedGuardRef.current = true;
+            window.history.pushState({ modal: 'game-active' }, '');
+        }
 
         const handlePopState = () => {
+            if (isLeavingRef.current) return;
             if (!isGameOver && !isLevelComplete) {
                 // Keep the route on /play and trigger the pause modal
                 window.history.pushState({ modal: 'game-active' }, '');
@@ -647,13 +654,30 @@ export const GameScreen = () => {
         setShowRatePrompt(false);
     };
 
+    const leaveToMenu = () => {
+        isLeavingRef.current = true;
+        if (hasPushedGuardRef.current && window.history.state?.modal === 'game-active') {
+            let navigated = false;
+            const finish = () => {
+                if (navigated) return;
+                navigated = true;
+                navigate('/', { replace: true });
+            };
+            window.addEventListener('popstate', finish, { once: true });
+            window.history.back();
+            setTimeout(finish, 50);
+            return;
+        }
+        navigate('/', { replace: true });
+    };
+
     const handleExit = () => {
         // Trigger pause modal instead of instantly dropping game
         if (!isLevelComplete && !isGameOver) {
             pauseGame();
             return;
         }
-        navigate('/');
+        leaveToMenu();
     };
 
     const handleConfirmAbandon = async () => {
@@ -661,7 +685,7 @@ export const GameScreen = () => {
             savedSessionRef.current = true;
             await saveProgress('abandoned', undefined, 'abandoned_manual');
         }
-        navigate('/');
+        leaveToMenu();
     };
 
     return (
@@ -912,7 +936,7 @@ export const GameScreen = () => {
                                 </div>
 
                                 <button
-                                    onClick={() => navigate('/')}
+                                    onClick={leaveToMenu}
                                     className="w-full py-4 bg-blue-600 hover:bg-blue-500 active:scale-95 text-white rounded-2xl font-black tracking-widest shadow-lg shadow-blue-500/25 transition-all flex items-center justify-center gap-2 group"
                                 >
                                     <span>CONTINUE</span>
@@ -1136,7 +1160,7 @@ export const GameScreen = () => {
 
                                 <div className="flex gap-3 w-full">
                                     <button
-                                        onClick={() => navigate('/')}
+                                        onClick={leaveToMenu}
                                         className="flex-1 py-4 bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 rounded-2xl font-bold tracking-wider uppercase transition-all"
                                     >
                                         EXIT
