@@ -534,7 +534,7 @@ export const getUserSessions = async (
                 id: d.id,
                 ...(d.data() as Omit<GameSession, 'id'>),
             }))
-            .filter((s) => modeFilter === 'all' || s.mode === modeFilter);
+            .filter((s) => (modeFilter === 'all' || s.mode === modeFilter) && (s.score || 0) > 0);
         return sessions.sort((a, b) => (b.score || 0) - (a.score || 0));
     } catch {
         return [];

@@ -26,7 +26,6 @@ These rules apply to every developer and AI agent working in this repo.
 
 ## Branches
 
-- `main` backs the production releases.
-- Feature branches are used for isolated features and experiments.
-- Always run `npm test` before merging into `main`.
+- `main` backs the production releases and is protected on GitHub: **all changes to `main` must go through a Pull Request** and pass the required **"Test and Build"** status check.
+- Never merge locally into `main` or push directly to `main`. Work on a feature branch, run `npm test`, push the feature branch, and open a PR into `main`.
 
