@@ -1,0 +1,18 @@
+{
+  "projects": {
+    "default": "math-game-8a616"
+  },
+  "targets": {
+    "math-game-8a616": {
+      "hosting": {
+        "six-seven": [
+          "six-seven-game"
+        ],
+        "web": [
+          "math-game-8a616"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}

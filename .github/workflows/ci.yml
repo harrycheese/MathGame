@@ -6,6 +6,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   test-and-build:
     name: Test and Build
@@ -18,4 +21,23 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm run build
+
+      - name: Build Full Web App & Verify Bundle
+        env:
+          VITE_APP_MODE: ''
+        run: |
+          npm run build
+          compgen -G "dist/assets/GameModesScreen-*.js" > /dev/null
+          compgen -G "dist/assets/LevelSelectScreen-*.js" > /dev/null
+          grep -Rq '"/modes"' dist/assets/*.js
+          grep -Rq '"/campaign"' dist/assets/*.js
+
+      - name: Build Standalone TWA & Verify Bundle
+        run: |
+          rm -rf dist
+          npm run build:standalone
+          ! compgen -G "dist/assets/GameModesScreen-*.js" > /dev/null
+          ! compgen -G "dist/assets/LevelSelectScreen-*.js" > /dev/null
+          ! grep -RqE '"/modes"|"/campaign"' dist/assets/*.js
+          test -f dist/.well-known/assetlinks.json
+          test -f dist/manifest.webmanifest
