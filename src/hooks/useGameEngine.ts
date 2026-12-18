@@ -57,6 +57,33 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
     const [totalCombos, setTotalCombos] = useState(0);
     const [maxComboStreak, setMaxComboStreak] = useState(0);
     const [totalComplexity, setTotalComplexity] = useState(0);
+    const [maxComplexityScore, setMaxComplexityScore] = useState(0);
+    const [correctMatches, setCorrectMatches] = useState(0);
+    const [wrongAttempts, setWrongAttempts] = useState(0);
+    const [activePlayTimeSeconds, setActivePlayTimeSeconds] = useState(0);
+    const [fastestMatchMs, setFastestMatchMs] = useState<number | null>(null);
+    const [totalSolveTimeMs, setTotalSolveTimeMs] = useState(0);
+    const [timedMatchesCount, setTimedMatchesCount] = useState(0);
+    const [operatorTiming, setOperatorTiming] = useState({
+        add: { count: 0, totalMs: 0 },
+        subtract: { count: 0, totalMs: 0 },
+        multiply: { count: 0, totalMs: 0 },
+        divide: { count: 0, totalMs: 0 },
+    });
+    const [totalTimeBonusEarned, setTotalTimeBonusEarned] = useState(0);
+    const [totalTimePenaltySeconds, setTotalTimePenaltySeconds] = useState(0);
+    const [easterEggs, setEasterEggs] = useState({ meme67: 0, square: 0, prime: 0 });
+    const [highestTargetSolved, setHighestTargetSolved] = useState(0);
+    const [multiDigitMatches, setMultiDigitMatches] = useState(0);
+    const [comboBurst5Count, setComboBurst5Count] = useState(0);
+    const [fullBoardRegens, setFullBoardRegens] = useState(0);
+    const [lockedOperatorAttempts, setLockedOperatorAttempts] = useState(0);
+    const [helperUsage, setHelperUsage] = useState({
+        hint: 0,
+        fiftyFifty: 0,
+        resetTarget: 0,
+        shuffle: 0,
+    });
 
     const [memeState, setMemeState] = useState<boolean>(false);
     // Easter Egg States
@@ -166,6 +193,17 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
 
         return () => clearInterval(interval);
     }, [initialMode, isGameOver, countdown, isResettingTarget, isShuffling, isTimerPaused, isGamePaused]);
+
+    // Track active play time across all modes (excludes countdown, tutorial, pauses)
+    useEffect(() => {
+        if (isGameOver || isLevelComplete || countdown !== null || isTimerPaused || isGamePaused) return;
+
+        const interval = setInterval(() => {
+            setActivePlayTimeSeconds(prev => prev + 1);
+        }, 1000);
+
+        return () => clearInterval(interval);
+    }, [isGameOver, isLevelComplete, countdown, isTimerPaused, isGamePaused]);
 
 
     // SMART TARGET GENERATION (Op-First)
@@ -324,12 +362,50 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
 
         // Track Stats
         setOperatorCounts(prev => ({ ...prev, [operator]: (prev[operator] || 0) + 1 }));
+        setCorrectMatches(prev => prev + 1);
+        setHighestTargetSolved(prev => Math.max(prev, target));
+        if (tileA.value >= 10 || tileB.value >= 10 || target >= 10) {
+            setMultiDigitMatches(prev => prev + 1);
+        }
+
+        const opBucketKey =
+            operator === '+'
+                ? 'add'
+                : operator === '-'
+                  ? 'subtract'
+                  : operator === '×'
+                    ? 'multiply'
+                    : 'divide';
+
+        if (Number.isFinite(timeSinceLast) && timeSinceLast >= 0) {
+            const clampedMs = Math.round(timeSinceLast);
+            setFastestMatchMs(prev => (prev === null ? clampedMs : Math.min(prev, clampedMs)));
+            setTotalSolveTimeMs(prev => prev + clampedMs);
+            setTimedMatchesCount(prev => prev + 1);
+            setOperatorTiming(prev => ({
+                ...prev,
+                [opBucketKey]: {
+                    count: prev[opBucketKey].count + 1,
+                    totalMs: prev[opBucketKey].totalMs + clampedMs,
+                },
+            }));
+        }
+
+        if (isMeme) {
+            setEasterEggs(prev => ({ ...prev, meme67: prev.meme67 + 1 }));
+        } else if (isSquareMatch) {
+            setEasterEggs(prev => ({ ...prev, square: prev.square + 1 }));
+        } else if (isPrimeTarget && isPrimeIdentityMatch) {
+            setEasterEggs(prev => ({ ...prev, prime: prev.prime + 1 }));
+        }
+
         setLastOperator(operator);
         setTimeout(() => setLastOperator(null), 1000);
 
         // Complexity
         const complexity = calculateMatchComplexity(operator, tileA.value, tileB.value);
         setTotalComplexity(prev => prev + complexity);
+        setMaxComplexityScore(prev => Math.max(prev, complexity));
 
         // Score
         const points = calculateScore(operator, tileA.value, tileB.value, timeSinceLast);
@@ -342,6 +418,7 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
                 const newStreak = p + 1;
                 setMaxComboStreak(m => Math.max(m, newStreak));
                 if (newStreak === 5) {
+                    setComboBurst5Count(prev => prev + 1);
                     setComboBurstState(5);
                     setIsTimerPaused(true);
                     sound.playMegaCombo(5);
@@ -379,6 +456,7 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
         if (initialMode === 'survival') {
             const bonus = isCombo ? 5 : 3;
             setTimeRemaining(prev => prev + bonus);
+            setTotalTimeBonusEarned(prev => prev + bonus);
             setTimeBonus(bonus);
             // Clear bonus display after animation
             setTimeout(() => setTimeBonus(null), 1000);
@@ -405,6 +483,7 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
         setTimeout(() => {
             // If grid was halved (50/50 used), regenerate complete new grid
             if (isGridHalved) {
+                setFullBoardRegens(prev => prev + 1);
                 const newGrid: TileData[][] = [];
                 for (let r = 0; r < GRID_SIZE; r++) {
                     const row: TileData[] = [];
@@ -502,6 +581,7 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
 
     const handleMatchFail = useCallback((tileA: TileData, tileB: TileData) => {
         sound.playWrong();
+        setWrongAttempts(prev => prev + 1);
         setGrid(prev => prev.map(row => row.map(t => {
             if (t.id === tileA.id || t.id === tileB.id) return { ...t, status: 'wrong' as const };
             return t;
@@ -534,12 +614,15 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
 
         // Feedback for locked operators
         if (!ops.includes('-') && Math.abs(valA - valB) === target) {
+            setLockedOperatorAttempts(prev => prev + 1);
             setFeedbackMessage("Great math! But this level focuses only on ADDITION.");
             setTimeout(() => setFeedbackMessage(null), 2500);
         } else if (!ops.includes('×') && valA * valB === target) {
+            setLockedOperatorAttempts(prev => prev + 1);
             setFeedbackMessage("Great math! But Multiplication comes later.");
             setTimeout(() => setFeedbackMessage(null), 2500);
         } else if (!ops.includes('÷') && ((valA / valB === target) || (valB / valA === target))) {
+            setLockedOperatorAttempts(prev => prev + 1);
             setFeedbackMessage("Smart! But save Division for Level 50.");
             setTimeout(() => setFeedbackMessage(null), 2500);
         }
@@ -602,6 +685,7 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
     const applyTimePenalty = useCallback((seconds: number) => {
         if (initialMode === 'survival') {
             setTimeRemaining(prev => Math.max(0, prev - seconds));
+            setTotalTimePenaltySeconds(prev => prev + seconds);
             setTimeBonus(-seconds); // Trigger red negative bonus
             setTimeout(() => setTimeBonus(null), 1000);
         }
@@ -631,6 +715,7 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
                 tileToHint = Math.random() > 0.5 ? pair.tileA : pair.tileB;
             }
             setHintState({ tileId: tileToHint.id, operator: pair.operator });
+            setHelperUsage(prev => ({ ...prev, hint: prev.hint + 1 }));
 
             // Time penalty in survival mode
             applyTimePenalty(3);
@@ -645,6 +730,8 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
 
         const validPairs = findValidPairs(grid, target, config.ops);
         if (validPairs.length === 0) return;
+
+        setHelperUsage(prev => ({ ...prev, fiftyFifty: prev.fiftyFifty + 1 }));
 
         // Protect one valid pair (prefer hinted pair if active)
         let protectedPair = validPairs[0];
@@ -719,6 +806,7 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
     const resetTargetNumber = useCallback(() => {
         sound.playPowerUp('reroll');
         setIsResettingTarget(true);
+        setHelperUsage(prev => ({ ...prev, resetTarget: prev.resetTarget + 1 }));
         applyTimePenalty(3);
 
 
@@ -790,6 +878,7 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
     const shuffleBoard = useCallback(() => {
         sound.playPowerUp('shuffle');
         setIsShuffling(true);
+        setHelperUsage(prev => ({ ...prev, shuffle: prev.shuffle + 1 }));
         applyTimePenalty(3);
         // setHintedTileId(null); // Keep hint active
 
@@ -917,7 +1006,24 @@ export const useGameEngine = (initialMode: 'campaign' | 'survival' | 'zen' = 'su
             operatorCounts,
             totalCombos,
             maxComboStreak,
-            totalComplexity
+            totalComplexity,
+            maxComplexityScore,
+            helperUsage,
+            correctMatches,
+            wrongAttempts,
+            activePlayTimeSeconds,
+            fastestMatchMs,
+            totalSolveTimeMs,
+            timedMatchesCount,
+            operatorTiming,
+            totalTimeBonusEarned,
+            totalTimePenaltySeconds,
+            easterEggs,
+            highestTargetSolved,
+            multiDigitMatches,
+            comboBurst5Count,
+            fullBoardRegens,
+            lockedOperatorAttempts,
         },
         startTime // Exposed for accurate duration tracking
     };

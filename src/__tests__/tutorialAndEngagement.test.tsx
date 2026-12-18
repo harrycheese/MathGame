@@ -179,6 +179,23 @@ describe('Firebase First-Run Interactive Gameplay Walkthrough & HUD Recall', () 
         expect(localStorage.getItem(TUTORIAL_STORAGE_KEY)).toBe('true');
     });
 
+    it('auto-opens the walkthrough for a new user (tutorialCompleted: false) even if localStorage has six7_tutorial_completed_v1="true" from a previous user on the same device', () => {
+        localStorage.setItem(TUTORIAL_STORAGE_KEY, 'true');
+        mockProgressState = {
+            ...mockProgressState,
+            tutorialCompleted: false,
+        };
+
+        render(
+            <MemoryRouter initialEntries={[{ pathname: '/play', state: { mode: 'survival' } }]}>
+                <GameScreen />
+            </MemoryRouter>
+        );
+
+        expect(screen.getByTestId('tutorial-overlay')).toBeInTheDocument();
+        expect(screen.getByText(/Target is \d+/i)).toBeInTheDocument();
+    });
+
     it('does not auto-open the walkthrough for returning players whose Firebase tutorialCompleted is true, triggers inline coaching help from TIME CHALLENGE (?), and allows recalling walkthrough from Pause Modal', () => {
         mockProgressState = {
             ...mockProgressState,

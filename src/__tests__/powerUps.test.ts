@@ -166,5 +166,29 @@ describe('Solvability & power-ups', () => {
             expect(findPairs(grid, target, config.ops).length).toBeGreaterThan(0);
             expect(e.result.current.timeRemaining).toBe(57);
         });
+
+        it('tracks helperUsage counts for hint, fiftyFifty, resetTarget, and shuffle in sessionAnalytics', () => {
+            const e = mountSeeded(1);
+            expect(e.result.current.sessionAnalytics.helperUsage).toEqual({
+                hint: 0,
+                fiftyFifty: 0,
+                resetTarget: 0,
+                shuffle: 0,
+            });
+
+            act(() => e.result.current.useHint());
+            act(() => e.result.current.useFiftyFifty());
+            act(() => e.result.current.resetTargetNumber());
+            advance(2000);
+            act(() => e.result.current.shuffleBoard());
+            advance(3000);
+
+            expect(e.result.current.sessionAnalytics.helperUsage).toEqual({
+                hint: 1,
+                fiftyFifty: 1,
+                resetTarget: 1,
+                shuffle: 1,
+            });
+        });
     });
 });

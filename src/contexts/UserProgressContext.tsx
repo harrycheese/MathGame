@@ -4,8 +4,9 @@ import { useAuth } from './AuthContext';
 import { getUserProgress, saveLevelProgress, markTutorialCompleted } from '../firebase';
 import type { UserProgress, LevelResult } from '../types/game';
 
-// Local Storage Key
+// Local Storage Key (scoped per user UID so switching accounts never leaks cached progress)
 const LS_KEY = 'mathGame_progress';
+const getUserLsKey = (uid?: string) => (uid ? `${LS_KEY}_${uid}` : LS_KEY);
 
 interface UserProgressContextType {
     progress: UserProgress | null;
@@ -42,7 +43,7 @@ export const UserProgressProvider = ({ children }: { children: ReactNode }) => {
         // Fallback to LocalStorage if Firebase missing or failed
         // Only use localStorage if user is logged in (not for fresh guests)
         if (!loadedData && currentUser && !currentUser.isAnonymous) {
-            const local = localStorage.getItem(LS_KEY);
+            const local = localStorage.getItem(getUserLsKey(currentUser.uid));
             if (local) {
                 try {
                     const parsed = JSON.parse(local);
@@ -100,7 +101,7 @@ export const UserProgressProvider = ({ children }: { children: ReactNode }) => {
 
         // PERSIST (Dual Write Strategy)
         // Always save to LocalStorage as a backup/cache
-        localStorage.setItem(LS_KEY, JSON.stringify(next));
+        localStorage.setItem(getUserLsKey(currentUser?.uid), JSON.stringify(next));
 
         // If logged in, ALSO try to save to Firebase
         if (currentUser) {
@@ -123,7 +124,7 @@ export const UserProgressProvider = ({ children }: { children: ReactNode }) => {
               };
 
         setProgress(next);
-        localStorage.setItem(LS_KEY, JSON.stringify(next));
+        localStorage.setItem(getUserLsKey(currentUser?.uid), JSON.stringify(next));
 
         if (currentUser) {
             await markTutorialCompleted(currentUser.uid);
@@ -144,4 +145,8 @@ export const useUserProgressContext = () => {
         throw new Error('useUserProgressContext must be used within a UserProgressProvider');
     }
     return context;
+};
+
+export const useOptionalUserProgressContext = () => {
+    return useContext(UserProgressContext);
 };

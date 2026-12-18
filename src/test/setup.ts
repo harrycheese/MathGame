@@ -35,6 +35,12 @@ vi.mock('firebase/firestore', () => ({
     getDoc: vi.fn(() => Promise.resolve({ exists: () => false, data: () => undefined })),
     updateDoc: vi.fn(() => Promise.resolve()),
     addDoc: vi.fn(() => Promise.resolve({ id: 'session-id' })),
+    getDocs: vi.fn(() => Promise.resolve({ empty: true, docs: [] })),
+    query: vi.fn(),
+    orderBy: vi.fn(),
+    limit: vi.fn(),
+    deleteDoc: vi.fn(() => Promise.resolve()),
+    writeBatch: vi.fn(() => ({ delete: vi.fn(), commit: vi.fn(() => Promise.resolve()) })),
     increment: vi.fn((n: number) => n),
     serverTimestamp: vi.fn(() => 0),
     initializeFirestore: vi.fn(() => ({})),
@@ -54,6 +60,10 @@ vi.mock('../firebase', () => ({
     markTutorialCompleted: vi.fn(() => Promise.resolve()),
     saveSessionAnalytics: vi.fn(() => Promise.resolve('session-id')),
     updateSessionAnalytics: vi.fn(() => Promise.resolve()),
+    getUserSessions: vi.fn(() => Promise.resolve([])),
+    syncLeaderboardEntry: vi.fn(() => Promise.resolve()),
+    getGlobalLeaderboard: vi.fn(() => Promise.resolve([])),
+    saveUserNotificationSettings: vi.fn(() => Promise.resolve()),
 }));
 
 // ---- JSDOM gaps ----
@@ -123,6 +133,18 @@ if (!window.matchMedia) {
             dispatchEvent: () => false,
         }),
     });
+}
+
+if (!(window as any).IntersectionObserver) {
+    (window as any).IntersectionObserver = class IntersectionObserver {
+        observe = vi.fn();
+        unobserve = vi.fn();
+        disconnect = vi.fn();
+        takeRecords = vi.fn(() => []);
+        root = null;
+        rootMargin = '';
+        thresholds = [];
+    };
 }
 
 afterEach(() => {

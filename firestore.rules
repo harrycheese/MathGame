@@ -1,15 +1,128 @@
 rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: users
+// Document ID: {userId} (matches Firebase Auth UID)
+// Fields:
+//   - User profile, progress, levelStats, analytics, and notification settings
+//   - Access: Strictly owner-only (read, write)
+//
+// Subcollection: users/{userId}/sessions
+// Document ID: {sessionId}
+// Fields:
+//   - Individual game session records and analytics
+//   - Access: Strictly owner-only (read, write)
+//
+// Collection: leaderboard
+// Document ID: {userId} (matches Firebase Auth UID)
+// Fields:
+//   - userId: string (required, immutable - must equal {userId})
+//   - displayName: string (required, 1..50 chars)
+//   - bestScore: int | float (required, >= 0)
+//   - sessionsPlayed: int (required, >= 0)
+//   - totalEquationsSolved: int (required, >= 0)
+//   - updatedAt: int | float (required, >= 0 - epoch milliseconds)
+//   - Access: Any authenticated user can read; owner can create, update, delete
+//
+// ===============================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    // User data security rules
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the document path
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that all required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate string type and length bounds
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    // Validate leaderboard/{userId} payload on both create and update
+    function isValidLeaderboardEntry(userId) {
+      let allowedFields = [
+        'userId',
+        'displayName',
+        'bestScore',
+        'sessionsPlayed',
+        'totalEquationsSolved',
+        'updatedAt'
+      ];
+      let data = request.resource.data;
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        data.userId is string &&
+        data.userId == userId &&
+        validStringLength('displayName', 1, 50) &&
+        (data.bestScore is int || data.bestScore is float) &&
+        data.bestScore >= 0 &&
+        data.sessionsPlayed is int &&
+        data.sessionsPlayed >= 0 &&
+        data.totalEquationsSolved is int &&
+        data.totalEquationsSolved >= 0 &&
+        (data.updatedAt is int || data.updatedAt is float) &&
+        data.updatedAt >= 0;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Default deny all reads and writes
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // User data security rules (strictly owner-only)
     match /users/{userId} {
       // Allow users to read/write their own data
-      allow read, write: if request.auth != null && request.auth.uid == userId;
-      
+      allow read, write: if isOwner(userId);
+
       // Allow recursive access to the sessions subcollection
       match /sessions/{sessionId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+        allow read, write: if isOwner(userId);
       }
+    }
+
+    // Global leaderboard rules
+    match /leaderboard/{userId} {
+      // Any authenticated user can read the global leaderboard
+      allow read: if isAuthenticated();
+
+      // Only the owning user can create or update their entry with a valid schema
+      allow create, update: if isOwner(userId) && isValidLeaderboardEntry(userId);
+
+      // Allow the owning user to delete their leaderboard entry (e.g., on account deletion)
+      allow delete: if isOwner(userId);
     }
   }
 }

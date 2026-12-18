@@ -124,4 +124,40 @@ describe('Scoring engine', () => {
             expect(e.result.current.timeBonus).toBeNull();
         });
     });
+
+    describe('P0/P1 sessionAnalytics tracking', () => {
+        it('tracks correctMatches, wrongAttempts, timing, time bonuses, and highestTargetSolved', () => {
+            const e = survival({ 0: 10, 1: 5, 2: 1, 3: 2 }, '+');
+            freezeClock(e);
+
+            // Wrong pair first (1 + 2 = 3 != 15)
+            clickPair(e, 2, 3);
+            expect(e.result.current.sessionAnalytics.wrongAttempts).toBe(1);
+            expect(e.result.current.sessionAnalytics.correctMatches).toBe(0);
+
+            // Advance 600ms after wrong flash clears and match 10 + 5 = 15
+            act(() => vi.advanceTimersByTime(600));
+            clickPair(e, 0, 1);
+            expect(e.result.current.sessionAnalytics.correctMatches).toBe(1);
+            expect(e.result.current.sessionAnalytics.highestTargetSolved).toBe(15);
+            expect(e.result.current.sessionAnalytics.multiDigitMatches).toBe(1);
+            expect(e.result.current.sessionAnalytics.totalTimeBonusEarned).toBe(3);
+
+            // Second match 1.2s later -> records fastestMatchMs & combo bonus (+5s)
+            nextMatch(e, 1200);
+            expect(e.result.current.sessionAnalytics.correctMatches).toBe(2);
+            expect(e.result.current.sessionAnalytics.fastestMatchMs).toBe(1200);
+            expect(e.result.current.sessionAnalytics.timedMatchesCount).toBe(1);
+            expect(e.result.current.sessionAnalytics.totalTimeBonusEarned).toBe(8);
+            // Paused time is never counted in activePlayTimeSeconds
+            expect(e.result.current.sessionAnalytics.activePlayTimeSeconds).toBe(0);
+
+            // Unpause and step through 3-2-1-0-null countdown (1s per render) + 1s active play
+            act(() => e.result.current.resumeGame());
+            for (let i = 0; i < 6; i++) {
+                act(() => vi.advanceTimersByTime(1000));
+            }
+            expect(e.result.current.sessionAnalytics.activePlayTimeSeconds).toBeGreaterThanOrEqual(1);
+        });
+    });
 });

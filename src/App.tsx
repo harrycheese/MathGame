@@ -41,6 +41,7 @@ function App() {
                   <Route path="/register" element={<RegisterScreen />} />
                   <Route path="/play" element={<ProtectedRoute><GameScreen /></ProtectedRoute>} />
                   <Route path="/profile" element={<ProtectedRoute><ProfileScreen /></ProtectedRoute>} />
+                  <Route path="/leaderboard" element={<ProtectedRoute><ProfileScreen initialTab="leaderboard" /></ProtectedRoute>} />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </>
               ) : (
@@ -53,6 +54,7 @@ function App() {
                   <Route path="/campaign" element={<ProtectedRoute><LevelSelectScreen /></ProtectedRoute>} />
                   <Route path="/play" element={<ProtectedRoute><GameScreen /></ProtectedRoute>} />
                   <Route path="/profile" element={<ProtectedRoute><ProfileScreen /></ProtectedRoute>} />
+                  <Route path="/leaderboard" element={<ProtectedRoute><ProfileScreen initialTab="leaderboard" /></ProtectedRoute>} />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </>
               )}

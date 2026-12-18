@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { useOptionalUserProgressContext } from '../contexts/UserProgressContext';
+import { getWelcomeBackNudge, dismissWelcomeBackNudge } from '../utils/notifications';
 import { sound } from '../utils/sound';
 import { SoundPreviewModal } from '../components/SoundPreviewModal';
 
@@ -10,11 +12,19 @@ export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com
 export const IntroScreen = () => {
     const navigate = useNavigate();
     const { currentUser } = useAuth();
+    const progressCtx = useOptionalUserProgressContext();
+    const progress = progressCtx?.progress ?? null;
     const isDev = import.meta.env.DEV;
     const [isMuted, setIsMuted] = useState<boolean>(() => sound.isMuted());
     const [showSoundPreview, setShowSoundPreview] = useState<boolean>(false);
+    const [nudgeDismissed, setNudgeDismissed] = useState<boolean>(false);
     const isSignedIn = Boolean(currentUser && !currentUser.isAnonymous);
     const isStandalone = import.meta.env.VITE_APP_MODE === 'standalone';
+
+    const welcomeBackNudge = useMemo(() => {
+        if (!isSignedIn || nudgeDismissed) return null;
+        return getWelcomeBackNudge(progress?.analytics?.lastPlayed);
+    }, [isSignedIn, nudgeDismissed, progress?.analytics?.lastPlayed]);
 
     // Hide the Play Store download badge if running inside the installed Android TWA or standalone PWA
     const isRunningInInstalledApp =
@@ -80,6 +90,31 @@ export const IntroScreen = () => {
 
                 {isSignedIn ? (
                     <>
+                        {/* Gentle Welcome-Back Nudge after long absence */}
+                        {welcomeBackNudge && (
+                            <motion.div
+                                initial={{ opacity: 0, y: -8 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                data-testid="welcome-back-nudge"
+                                className="w-full mb-4 p-3.5 rounded-2xl bg-gradient-to-r from-amber-500/15 to-yellow-500/10 border border-yellow-400/30 flex items-center justify-between gap-3 text-left"
+                            >
+                                <p className="text-xs font-semibold text-yellow-200 leading-snug">
+                                    {welcomeBackNudge.message}
+                                </p>
+                                <button
+                                    type="button"
+                                    aria-label="Dismiss welcome back reminder"
+                                    onClick={() => {
+                                        dismissWelcomeBackNudge();
+                                        setNudgeDismissed(true);
+                                    }}
+                                    className="text-xs text-yellow-300/70 hover:text-white px-2 py-1 rounded-lg hover:bg-white/10 shrink-0"
+                                >
+                                    ✕
+                                </button>
+                            </motion.div>
+                        )}
+
                         {/* Signed-in Player Badge */}
                         <motion.p
                             initial={{ opacity: 0 }}
@@ -87,7 +122,7 @@ export const IntroScreen = () => {
                             transition={{ delay: 0.2 }}
                             className="text-sm text-gray-400 mb-6"
                         >
-                            Playing as <span className="text-white font-bold">{currentUser?.displayName || currentUser?.email}</span>
+                            Playing as <span className="text-white font-bold">{currentUser?.displayName || 'Player'}</span>
                         </motion.p>
 
                         {/* Primary Action: Start Game (Unified Gold Arcade CTA) */}
@@ -103,16 +138,27 @@ export const IntroScreen = () => {
                             START
                         </motion.button>
 
-                        {/* Secondary Action: Profile & Stats */}
-                        <motion.button
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 0.45 }}
-                            onClick={() => navigate('/profile')}
-                            className="w-full py-3.5 bg-white/5 border border-white/10 rounded-2xl font-bold text-gray-300 hover:bg-white/10 hover:border-white/20 transition-all tracking-wider uppercase text-sm"
-                        >
-                            Profile &amp; Stats
-                        </motion.button>
+                        {/* Secondary Actions: Profile & Stats + Global Leaderboard */}
+                        <div className="w-full grid grid-cols-2 gap-3">
+                            <motion.button
+                                initial={{ opacity: 0, y: 10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ delay: 0.45 }}
+                                onClick={() => navigate('/profile')}
+                                className="py-3.5 bg-white/5 border border-white/10 rounded-2xl font-bold text-gray-300 hover:bg-white/10 hover:border-white/20 transition-all tracking-wider uppercase text-xs"
+                            >
+                                Profile &amp; Stats
+                            </motion.button>
+                            <motion.button
+                                initial={{ opacity: 0, y: 10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ delay: 0.5 }}
+                                onClick={() => navigate('/leaderboard')}
+                                className="py-3.5 bg-white/5 border border-white/10 rounded-2xl font-bold text-yellow-300 hover:bg-white/10 hover:border-yellow-400/30 transition-all tracking-wider uppercase text-xs"
+                            >
+                                Leaderboard
+                            </motion.button>
+                        </div>
 
                         {/* Local Dev Only: Sound FX Preview Button */}
                         {isDev && (

@@ -8,7 +8,7 @@ import { TimerCircle } from '../components/TimerCircle';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useUserProgress } from '../hooks/useUserProgress';
-import { saveSessionAnalytics, updateSessionAnalytics, auth } from '../firebase';
+import { saveSessionAnalytics, updateSessionAnalytics, syncLeaderboardEntry, auth } from '../firebase';
 import type { OperatorStats, TileData } from '../types/game';
 import { TutorialOverlay, TUTORIAL_STORAGE_KEY, WALKTHROUGH_PHASES, type WalkthroughPhase } from '../components/TutorialOverlay';
 import { HowToPlayModal } from '../components/HowToPlayModal';
@@ -25,14 +25,35 @@ export const GameScreen = () => {
     const { progress, loading: progressLoading, saveLevel, completeTutorial } = useUserProgress();
     const savedSessionRef = useRef(false); // Prevent double-save on re-renders (Final Save)
 
-    // Autosave Refs (Zen Mode)
+    // Autosave Refs (Zen Mode & incremental updates)
     const currentSessionIdRef = useRef<string | null>(null);
-    const lastSavedAnalyticsRef = useRef<any>({
+    const wasTutorialActiveRef = useRef<boolean>(false);
+    const [coachingHelpClicks, setCoachingHelpClicks] = useState(0);
+    const lastSavedAnalyticsRef = useRef({
         score: 0,
-        timeTaken: 0,
+        activeTime: 0,
         operatorCounts: { add: 0, subtract: 0, multiply: 0, divide: 0 },
+        helperUsage: { hint: 0, fiftyFifty: 0, resetTarget: 0, shuffle: 0 },
+        easterEggs: { meme67: 0, square: 0, prime: 0 },
+        operatorTiming: {
+            add: { count: 0, totalMs: 0 },
+            subtract: { count: 0, totalMs: 0 },
+            multiply: { count: 0, totalMs: 0 },
+            divide: { count: 0, totalMs: 0 },
+        },
         combos: 0,
-        complexityScore: 0
+        complexityScore: 0,
+        correctMatches: 0,
+        wrongAttempts: 0,
+        totalSolveTimeMs: 0,
+        timedMatchesCount: 0,
+        totalTimeBonusEarned: 0,
+        totalTimePenaltySeconds: 0,
+        multiDigitMatches: 0,
+        comboBurst5Count: 0,
+        fullBoardRegens: 0,
+        coachingHelpClicks: 0,
+        lockedOperatorAttempts: 0,
     });
 
     // Read params passed from LevelSelect or GameModes
@@ -65,8 +86,8 @@ export const GameScreen = () => {
         if (location.state?.showFirstRunTutorial) return true;
         const localFlag = localStorage.getItem(TUTORIAL_STORAGE_KEY);
         if (localFlag === 'false') return true;
-        if (localFlag === 'true') return false;
-        return Boolean(progress && progress.tutorialCompleted !== true);
+        if (!progressLoading && progress && progress.tutorialCompleted !== true) return true;
+        return false;
     });
     const [shareFeedback, setShareFeedback] = useState<string | null>(null);
     const [isNewPersonalBest, setIsNewPersonalBest] = useState<boolean>(false);
@@ -147,17 +168,20 @@ export const GameScreen = () => {
             setShowTutorial(true);
             return;
         }
-        if (localFlag === 'true') return;
 
-        if (!progressLoading && progress && progress.tutorialCompleted !== true) {
-            setWalkthroughPhase('target-intro');
-            setShowTutorial(true);
+        if (!progressLoading && progress) {
+            if (progress.tutorialCompleted !== true) {
+                setWalkthroughPhase('target-intro');
+                setShowTutorial(true);
+            }
+            return;
         }
     }, [progress, progressLoading]);
 
     // Pause game timer/countdown while first-run tutorial is active
     useEffect(() => {
         if (showTutorial) {
+            wasTutorialActiveRef.current = true;
             pauseGame();
         }
     }, [showTutorial, pauseGame]);
@@ -275,69 +299,226 @@ export const GameScreen = () => {
 
 
 
+    const detectPlatform = (): 'twa' | 'pwa_standalone' | 'mobile_web' | 'desktop_web' => {
+        if (typeof document !== 'undefined' && document.referrer.includes('android-app://')) {
+            return 'twa';
+        }
+        if (
+            typeof window !== 'undefined' &&
+            typeof window.matchMedia === 'function' &&
+            (window.matchMedia('(display-mode: standalone)').matches ||
+                window.matchMedia('(display-mode: fullscreen)').matches)
+        ) {
+            return 'pwa_standalone';
+        }
+        if (typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) {
+            return 'mobile_web';
+        }
+        return 'desktop_web';
+    };
+
     // --- UNIVERSAL AUTOSAVE & SAVING LOGIC ---
-    const saveProgress = async (finalResult?: 'win' | 'loss' | 'abandoned', overrideTime?: number) => {
+    const saveProgress = async (
+        finalResult?: 'win' | 'loss' | 'abandoned',
+        overrideTime?: number,
+        endReasonOverride?: 'victory' | 'timeout' | 'abandoned_manual' | 'abandoned_background' | 'in_progress'
+    ) => {
         if (!auth.currentUser) return;
 
         const now = Date.now();
         const currentTimeTaken = overrideTime !== undefined ? overrideTime : ((now - startTime) / 1000);
+        const currentActiveTime = sessionAnalytics.activePlayTimeSeconds ?? 0;
         const currentMappedOps = getMappedOperatorStats(sessionAnalytics.operatorCounts);
+        const totalSolvedNow =
+            currentMappedOps.add +
+            currentMappedOps.subtract +
+            currentMappedOps.multiply +
+            currentMappedOps.divide;
+        const curHelpers = sessionAnalytics.helperUsage || { hint: 0, fiftyFifty: 0, resetTarget: 0, shuffle: 0 };
+        const curEggs = sessionAnalytics.easterEggs || { meme67: 0, square: 0, prime: 0 };
+        const curOpTiming = sessionAnalytics.operatorTiming || {
+            add: { count: 0, totalMs: 0 },
+            subtract: { count: 0, totalMs: 0 },
+            multiply: { count: 0, totalMs: 0 },
+            divide: { count: 0, totalMs: 0 },
+        };
+
+        // Never create empty 0-solve sessions on backgrounding/autosave or empty quick-exits
+        if (totalSolvedNow === 0 && (sessionAnalytics.wrongAttempts || 0) === 0 && (!finalResult || finalResult === 'abandoned')) {
+            return;
+        }
 
         // Calculate DELTAS (Change since last save)
         const last = lastSavedAnalyticsRef.current;
+        const opDeltas = {
+            add: Math.max(0, currentMappedOps.add - last.operatorCounts.add),
+            subtract: Math.max(0, currentMappedOps.subtract - last.operatorCounts.subtract),
+            multiply: Math.max(0, currentMappedOps.multiply - last.operatorCounts.multiply),
+            divide: Math.max(0, currentMappedOps.divide - last.operatorCounts.divide),
+        };
+        const solvedDelta = opDeltas.add + opDeltas.subtract + opDeltas.multiply + opDeltas.divide;
+        const activeTimeDelta = Math.max(0, currentActiveTime - last.activeTime);
+        const wrongDelta = Math.max(0, (sessionAnalytics.wrongAttempts || 0) - last.wrongAttempts);
+        const combosDelta = Math.max(0, sessionAnalytics.totalCombos - last.combos);
+
+        // Skip intermediate autosave if nothing changed
+        if (!finalResult && solvedDelta === 0 && wrongDelta === 0 && activeTimeDelta < 1) return;
+
         const deltas = {
-            totalEquationsSolved: 0, // Calculated from ops
-            totalTimePlayed: Math.max(0, currentTimeTaken - last.timeTaken),
+            totalEquationsSolved: solvedDelta,
+            totalTimePlayed: activeTimeDelta,
             averageSolveTime: 0,
-            operatorUsage: {
-                add: Math.max(0, currentMappedOps.add - last.operatorCounts.add),
-                subtract: Math.max(0, currentMappedOps.subtract - last.operatorCounts.subtract),
-                multiply: Math.max(0, currentMappedOps.multiply - last.operatorCounts.multiply),
-                divide: Math.max(0, currentMappedOps.divide - last.operatorCounts.divide),
+            operatorUsage: opDeltas,
+            helperUsage: {
+                hint: Math.max(0, curHelpers.hint - last.helperUsage.hint),
+                fiftyFifty: Math.max(0, curHelpers.fiftyFifty - last.helperUsage.fiftyFifty),
+                resetTarget: Math.max(0, curHelpers.resetTarget - last.helperUsage.resetTarget),
+                shuffle: Math.max(0, curHelpers.shuffle - last.helperUsage.shuffle),
+            },
+            easterEggsTriggered: {
+                meme67: Math.max(0, curEggs.meme67 - last.easterEggs.meme67),
+                square: Math.max(0, curEggs.square - last.easterEggs.square),
+                prime: Math.max(0, curEggs.prime - last.easterEggs.prime),
+            },
+            operatorTiming: {
+                add: {
+                    count: Math.max(0, curOpTiming.add.count - last.operatorTiming.add.count),
+                    totalMs: Math.max(0, curOpTiming.add.totalMs - last.operatorTiming.add.totalMs),
+                },
+                subtract: {
+                    count: Math.max(0, curOpTiming.subtract.count - last.operatorTiming.subtract.count),
+                    totalMs: Math.max(0, curOpTiming.subtract.totalMs - last.operatorTiming.subtract.totalMs),
+                },
+                multiply: {
+                    count: Math.max(0, curOpTiming.multiply.count - last.operatorTiming.multiply.count),
+                    totalMs: Math.max(0, curOpTiming.multiply.totalMs - last.operatorTiming.multiply.totalMs),
+                },
+                divide: {
+                    count: Math.max(0, curOpTiming.divide.count - last.operatorTiming.divide.count),
+                    totalMs: Math.max(0, curOpTiming.divide.totalMs - last.operatorTiming.divide.totalMs),
+                },
             },
             averageComplexityScore: 0,
-            maxComplexityScore: 0,
-            totalCombos: Math.max(0, sessionAnalytics.totalCombos - last.combos),
-            maxComboStreak: 0,
+            maxComplexityScore: sessionAnalytics.maxComplexityScore || 0,
+            totalComplexityScore: Math.max(0, sessionAnalytics.totalComplexity - last.complexityScore),
+            totalCorrectMatches: Math.max(0, (sessionAnalytics.correctMatches || 0) - last.correctMatches),
+            totalWrongAttempts: wrongDelta,
+            totalSolveTimeMs: Math.max(0, (sessionAnalytics.totalSolveTimeMs || 0) - last.totalSolveTimeMs),
+            timedMatchesCount: Math.max(0, (sessionAnalytics.timedMatchesCount || 0) - last.timedMatchesCount),
+            totalTimeBonusEarned: Math.max(0, (sessionAnalytics.totalTimeBonusEarned || 0) - last.totalTimeBonusEarned),
+            totalTimePenaltySeconds: Math.max(0, (sessionAnalytics.totalTimePenaltySeconds || 0) - last.totalTimePenaltySeconds),
+            multiDigitMatches: Math.max(0, (sessionAnalytics.multiDigitMatches || 0) - last.multiDigitMatches),
+            comboBurst5Count: Math.max(0, (sessionAnalytics.comboBurst5Count || 0) - last.comboBurst5Count),
+            fullBoardRegens: Math.max(0, (sessionAnalytics.fullBoardRegens || 0) - last.fullBoardRegens),
+            coachingHelpClicks: Math.max(0, coachingHelpClicks - last.coachingHelpClicks),
+            lockedOperatorAttempts: Math.max(0, (sessionAnalytics.lockedOperatorAttempts || 0) - last.lockedOperatorAttempts),
+            totalCombos: combosDelta,
+            maxComboStreak: sessionAnalytics.maxComboStreak || 0,
             lastPlayed: now,
             sessionsPlayed: 0
         };
 
-        deltas.totalEquationsSolved = deltas.operatorUsage.add + deltas.operatorUsage.subtract + deltas.operatorUsage.multiply + deltas.operatorUsage.divide;
-
-        // Validation: If strict nothing happened and checking for autosave (no final result), skip
-        if (!finalResult && deltas.totalEquationsSolved === 0 && deltas.totalTimePlayed < 1) return;
+        const totalHelpersUsed = curHelpers.hint + curHelpers.fiftyFifty + curHelpers.resetTarget + curHelpers.shuffle;
+        const resolvedEndReason =
+            endReasonOverride ||
+            (finalResult === 'win'
+                ? 'victory'
+                : finalResult === 'loss'
+                  ? 'timeout'
+                  : finalResult === 'abandoned'
+                    ? 'abandoned_manual'
+                    : 'in_progress');
 
         const sessionData = {
+            schemaVersion: 2,
             mode: mode,
             level: mode === 'campaign' ? level : null, // null is valid in Firestore, undefined is not
             score,
             timeTaken: currentTimeTaken,
+            activePlayTimeSeconds: currentActiveTime,
             completedAt: now,
-            result: finalResult || 'abandoned', // Default to abandoned if intermediate save
+            result: finalResult || ('abandoned' as const),
+            endReason: resolvedEndReason,
+            wasTutorialActive: wasTutorialActiveRef.current,
+            ...(mode === 'campaign' && finalResult === 'win' ? { starsEarned: stars } : {}),
+            context: {
+                appMode: (import.meta.env.VITE_APP_MODE === 'standalone' ? 'standalone' : 'full') as 'standalone' | 'full',
+                platform: detectPlatform(),
+            },
             analytics: {
                 operatorCounts: currentMappedOps,
                 combos: sessionAnalytics.totalCombos,
-                complexityScore: sessionAnalytics.totalComplexity
+                maxComboStreak: sessionAnalytics.maxComboStreak || 0,
+                complexityScore: sessionAnalytics.totalComplexity,
+                maxComplexityScore: sessionAnalytics.maxComplexityScore || 0,
+                helperUsage: curHelpers,
+                correctMatches: sessionAnalytics.correctMatches || 0,
+                wrongAttempts: sessionAnalytics.wrongAttempts || 0,
+                fastestMatchMs: sessionAnalytics.fastestMatchMs ?? null,
+                totalSolveTimeMs: sessionAnalytics.totalSolveTimeMs || 0,
+                timedMatchesCount: sessionAnalytics.timedMatchesCount || 0,
+                operatorTiming: curOpTiming,
+                totalTimeBonusEarned: sessionAnalytics.totalTimeBonusEarned || 0,
+                totalTimePenaltySeconds: sessionAnalytics.totalTimePenaltySeconds || 0,
+                easterEggs: curEggs,
+                highestTargetSolved: sessionAnalytics.highestTargetSolved || 0,
+                multiDigitMatches: sessionAnalytics.multiDigitMatches || 0,
+                comboBurst5Count: sessionAnalytics.comboBurst5Count || 0,
+                fullBoardRegens: sessionAnalytics.fullBoardRegens || 0,
+                coachingHelpClicks,
+                lockedOperatorAttempts: sessionAnalytics.lockedOperatorAttempts || 0,
+                cleanRun: totalHelpersUsed === 0 && (sessionAnalytics.correctMatches || 0) > 0,
             }
         };
 
+        const isFinal = Boolean(finalResult);
         if (!currentSessionIdRef.current) {
             // First Save -> Create Session
-            const newId = await saveSessionAnalytics(auth.currentUser.uid, sessionData);
+            const newId = await saveSessionAnalytics(auth.currentUser.uid, sessionData, { isFinal });
             if (newId) currentSessionIdRef.current = newId;
         } else {
             // Subsequent Save -> Update Session + Increment Delta
-            await updateSessionAnalytics(auth.currentUser.uid, currentSessionIdRef.current, sessionData, deltas as any);
+            await updateSessionAnalytics(auth.currentUser.uid, currentSessionIdRef.current, sessionData, deltas as any, { isFinal });
+        }
+
+        if (isFinal && mode === 'survival' && score > 0 && !auth.currentUser.isAnonymous) {
+            syncLeaderboardEntry(
+                auth.currentUser.uid,
+                auth.currentUser.displayName || 'Player',
+                score,
+                {
+                    sessionsPlayed: (progress?.analytics?.sessionsPlayed || 0) + (currentSessionIdRef.current ? 0 : 1),
+                    totalEquationsSolved: (progress?.analytics?.totalEquationsSolved || 0) + solvedDelta,
+                }
+            ).catch(() => {});
         }
 
         // Update Snapshot
         lastSavedAnalyticsRef.current = {
             score,
-            timeTaken: currentTimeTaken,
+            activeTime: currentActiveTime,
             operatorCounts: { ...currentMappedOps },
+            helperUsage: { ...curHelpers },
+            easterEggs: { ...curEggs },
+            operatorTiming: {
+                add: { ...curOpTiming.add },
+                subtract: { ...curOpTiming.subtract },
+                multiply: { ...curOpTiming.multiply },
+                divide: { ...curOpTiming.divide },
+            },
             combos: sessionAnalytics.totalCombos,
-            complexityScore: sessionAnalytics.totalComplexity
+            complexityScore: sessionAnalytics.totalComplexity,
+            correctMatches: sessionAnalytics.correctMatches || 0,
+            wrongAttempts: sessionAnalytics.wrongAttempts || 0,
+            totalSolveTimeMs: sessionAnalytics.totalSolveTimeMs || 0,
+            timedMatchesCount: sessionAnalytics.timedMatchesCount || 0,
+            totalTimeBonusEarned: sessionAnalytics.totalTimeBonusEarned || 0,
+            totalTimePenaltySeconds: sessionAnalytics.totalTimePenaltySeconds || 0,
+            multiDigitMatches: sessionAnalytics.multiDigitMatches || 0,
+            comboBurst5Count: sessionAnalytics.comboBurst5Count || 0,
+            fullBoardRegens: sessionAnalytics.fullBoardRegens || 0,
+            coachingHelpClicks,
+            lockedOperatorAttempts: sessionAnalytics.lockedOperatorAttempts || 0,
         };
     };
 
@@ -395,8 +576,11 @@ export const GameScreen = () => {
     useEffect(() => {
         if (isGameOver && mode === 'survival' && !savedSessionRef.current) {
             savedSessionRef.current = true;
-            // 1. Check Personal Best in localStorage
-            const prevBest = Number(localStorage.getItem(BEST_SCORE_STORAGE_KEY) || '0');
+            // 1. Check Personal Best across localStorage + Firestore career best
+            const prevBest = Math.max(
+                Number(localStorage.getItem(BEST_SCORE_STORAGE_KEY) || '0'),
+                progress?.analytics?.bestScore || 0
+            );
             if (score > 0 && score > prevBest) {
                 localStorage.setItem(BEST_SCORE_STORAGE_KEY, String(score));
                 setIsNewPersonalBest(true);
@@ -406,7 +590,7 @@ export const GameScreen = () => {
                 }
             }
             // 2. Save Final Analytics (Loss)
-            saveProgress('loss', (Date.now() - startTime) / 1000);
+            saveProgress('loss', (Date.now() - startTime) / 1000, 'timeout');
         }
     }, [isGameOver, mode, score, sessionAnalytics, startTime]);
 
@@ -472,10 +656,10 @@ export const GameScreen = () => {
         navigate('/');
     };
 
-    const handleConfirmAbandon = () => {
+    const handleConfirmAbandon = async () => {
         if (!isLevelComplete && !isGameOver && !savedSessionRef.current) {
             savedSessionRef.current = true;
-            saveProgress('abandoned');
+            await saveProgress('abandoned', undefined, 'abandoned_manual');
         }
         navigate('/');
     };
@@ -587,6 +771,7 @@ export const GameScreen = () => {
                                     aria-label="Help"
                                     disabled={isInteractionsDisabled}
                                     onClick={() => {
+                                        setCoachingHelpClicks(c => c + 1);
                                         setShowHelp(true);
                                         setTimeout(() => setShowHelp(false), 3000);
                                     }}
