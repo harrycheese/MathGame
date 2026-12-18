@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { GameScreen } from '../screens/GameScreen';
 
 vi.mock('../hooks/useUserProgress', () => ({
@@ -111,5 +111,38 @@ describe('Game lifecycle (pause & hardware events)', () => {
         expect(remixBtn).toBeEnabled();
         expect(fiftyBtn).toBeEnabled();
         expect(rerollBtn).toBeEnabled();
+    });
+
+    it('Leave Game pops the game-active history guard and replaces /play with / so device back does not re-enter /play', async () => {
+        const backSpy = vi.spyOn(window.history, 'back').mockImplementation(() => {
+            window.dispatchEvent(new PopStateEvent('popstate'));
+        });
+        const pushSpy = vi.spyOn(window.history, 'pushState');
+
+        render(
+            <MemoryRouter initialEntries={['/', { pathname: '/play', state: { mode: 'survival' } }]} initialIndex={1}>
+                <Routes>
+                    <Route path="/" element={<div data-testid="intro-landing">Intro</div>} />
+                    <Route path="/play" element={<GameScreen />} />
+                </Routes>
+            </MemoryRouter>
+        );
+
+        tick(3000);
+        pushSpy.mockClear();
+
+        // Press back to open pause modal
+        act(() => { window.dispatchEvent(new PopStateEvent('popstate')); });
+        expect(screen.getByText('Leave Game')).toBeInTheDocument();
+        pushSpy.mockClear();
+
+        // Click Leave Game -> pops guard via history.back() and lands on / without re-pushing modal guard
+        await act(async () => {
+            fireEvent.click(screen.getByText('Leave Game'));
+        });
+
+        expect(backSpy).toHaveBeenCalledTimes(1);
+        expect(pushSpy).not.toHaveBeenCalledWith({ modal: 'game-active' }, '');
+        expect(screen.getByTestId('intro-landing')).toBeInTheDocument();
     });
 });

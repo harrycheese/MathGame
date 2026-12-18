@@ -1,57 +1,98 @@
 {
-    "hosting": {
-        "target": "six-seven",
-        "public": "dist",
-        "predeploy": [
-            "npm test",
-            "npm run build:standalone"
-        ],
-        "ignore": [
-            "firebase.json",
-            "**/.*",
-            "!**/.well-known/**",
-            "**/node_modules/**"
-        ],
-        "rewrites": [
-            {
-                "source": "**",
-                "destination": "/index.html"
-            }
-        ],
-        "headers": [
-            {
-                "source": "/.well-known/assetlinks.json",
-                "headers": [
-                    {
-                        "key": "Content-Type",
-                        "value": "application/json"
-                    },
-                    {
-                        "key": "Cache-Control",
-                        "value": "no-cache"
-                    }
-                ]
-            },
-            {
-                "source": "sw.js",
-                "headers": [
-                    {
-                        "key": "Cache-Control",
-                        "value": "no-cache"
-                    }
-                ]
-            },
-            {
-                "source": "workbox-*.js",
-                "headers": [
-                    {
-                        "key": "Cache-Control",
-                        "value": "no-cache"
-                    }
-                ]
-            }
-        ]
-    },
+    "hosting": [
+        {
+            "target": "six-seven",
+            "public": "dist",
+            "predeploy": [
+                "npm test",
+                "npm run build:standalone"
+            ],
+            "ignore": [
+                "firebase.json",
+                "**/.*",
+                "!**/.well-known/**",
+                "**/node_modules/**"
+            ],
+            "rewrites": [
+                {
+                    "source": "**",
+                    "destination": "/index.html"
+                }
+            ],
+            "headers": [
+                {
+                    "source": "/.well-known/assetlinks.json",
+                    "headers": [
+                        {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                        },
+                        {
+                            "key": "Cache-Control",
+                            "value": "no-cache"
+                        }
+                    ]
+                },
+                {
+                    "source": "sw.js",
+                    "headers": [
+                        {
+                            "key": "Cache-Control",
+                            "value": "no-cache"
+                        }
+                    ]
+                },
+                {
+                    "source": "workbox-*.js",
+                    "headers": [
+                        {
+                            "key": "Cache-Control",
+                            "value": "no-cache"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "target": "web",
+            "public": "dist",
+            "predeploy": [
+                "npm test",
+                "npm run build"
+            ],
+            "ignore": [
+                "firebase.json",
+                "**/.*",
+                "**/node_modules/**"
+            ],
+            "rewrites": [
+                {
+                    "source": "**",
+                    "destination": "/index.html"
+                }
+            ],
+            "headers": [
+                {
+                    "source": "sw.js",
+                    "headers": [
+                        {
+                            "key": "Cache-Control",
+                            "value": "no-cache"
+                        }
+                    ]
+                },
+                {
+                    "source": "workbox-*.js",
+                    "headers": [
+                        {
+                            "key": "Cache-Control",
+                            "value": "no-cache"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
     "firestore": {
         "rules": "firestore.rules"
     }
