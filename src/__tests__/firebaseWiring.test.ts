@@ -101,7 +101,7 @@ describe('real firebase.ts data helpers', () => {
         expect(fs.updateDoc).not.toHaveBeenCalled();
     });
 
-    it('getUserSessions returns Time Challenge (survival) sessions sorted by highest score first', async () => {
+    it('getUserSessions returns Time Challenge (survival) sessions with score > 0 sorted by highest score first', async () => {
         const fs = await import('firebase/firestore');
         const { getUserSessions } = await loadReal();
 
@@ -111,6 +111,7 @@ describe('real firebase.ts data helpers', () => {
                 { id: 's1', data: () => ({ mode: 'survival', score: 120, timeTaken: 45, completedAt: 1000, result: 'loss', analytics: { operatorCounts: { add: 2, subtract: 0, multiply: 0, divide: 0 }, combos: 1, complexityScore: 10 } }) },
                 { id: 's2', data: () => ({ mode: 'survival', score: 450, timeTaken: 90, completedAt: 2000, result: 'loss', analytics: { operatorCounts: { add: 5, subtract: 2, multiply: 1, divide: 0 }, combos: 3, complexityScore: 30 } }) },
                 { id: 's3', data: () => ({ mode: 'zen', score: 250, timeTaken: 60, completedAt: 3000, result: 'abandoned', analytics: { operatorCounts: { add: 3, subtract: 1, multiply: 0, divide: 0 }, combos: 0, complexityScore: 15 } }) },
+                { id: 's4', data: () => ({ mode: 'survival', score: 0, timeTaken: 3, completedAt: 4000, result: 'abandoned', analytics: { operatorCounts: { add: 0, subtract: 0, multiply: 0, divide: 0 }, combos: 0, complexityScore: 0 } }) },
             ],
         } as never);
 
